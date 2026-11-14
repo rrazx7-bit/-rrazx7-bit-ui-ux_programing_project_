@@ -175,7 +175,7 @@ test('메뉴에서 계획을 작성하고 저장한 과제를 상태별로 찾�
   await section.screenshot({ path: testInfo.outputPath(`filter-no-match-${width}.png`) });
   await section.locator('#saved-show-all').click();
   await expectFilter('all', [title]);
-  await cards.getByRole('button', { name: `과제 열기: ${title}`, exact: true }).click();
+  await cards.getByRole('button', { name: `다시 열기: ${title}`, exact: true }).click();
   await expect(section.locator('#saved-detail-course')).toHaveText('서비스 기획');
   await section.locator('#saved-toggle-status').click();
   await section.locator('#saved-close').click();

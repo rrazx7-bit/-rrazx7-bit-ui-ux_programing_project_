@@ -6,7 +6,7 @@ const signupMessage = document.querySelector("#signup-message");
 let isEmailConfirmed = false;
 
 function showFeedback(message, state) {
-  signupMessage.textContent = message;
+  if (signupMessage.textContent !== message) signupMessage.textContent = message;
   signupMessage.classList.remove("is-error", "is-success");
   if (state) {
     signupMessage.classList.add(state);
@@ -78,16 +78,10 @@ function updateCompletion() {
   completionPreview.classList.toggle("is-complete", isComplete);
   reopenTaskButton.disabled = !isComplete;
 
-  if (!hasName) {
-    completionMessage.textContent = "먼저 과제 적기 탭에서 이름을 입력해 주세요.";
-    deadlineStatus.textContent = "이름 입력 전";
-  } else if (isComplete) {
-    completionMessage.textContent = "완료했어요. 다음 할 일을 살펴보세요.";
-    deadlineStatus.textContent = "완료";
-  } else {
-    completionMessage.textContent = "아직 진행 중이에요. 끝냈다면 완료로 표시해 주세요.";
-    deadlineStatus.textContent = "진행 중";
-  }
+  const message = !hasName ? "먼저 과제 적기 탭에서 이름을 입력해 주세요." :
+    isComplete ? "완료했어요. 다음 할 일을 살펴보세요." : "아직 진행 중이에요. 끝냈다면 완료로 표시해 주세요.";
+  if (completionMessage.textContent !== message) completionMessage.textContent = message;
+  deadlineStatus.textContent = !hasName ? "이름 입력 전" : isComplete ? "완료" : "진행 중";
 }
 
 function handleTaskInput() {
@@ -217,6 +211,7 @@ function showPlanStep(step) {
   const labels = ["1 / 3 · 과제 입력", "2 / 3 · 마감 선택", "3 / 3 · 내용 확인", "계획 완료"];
   planProgress.textContent = labels[step - 1];
   planFlow.classList.toggle("is-complete", step === 4);
+  planSaveMessage.hidden = step !== 4;
   planFlow.scrollIntoView({ block: "start" });
   const focusTargets = [planTitle, planMode, document.querySelector("#plan-review-title"), document.querySelector("#plan-done-title")];
   focusTargets[step - 1].focus({ preventScroll: true });
@@ -271,7 +266,6 @@ function updatePlanTitleFeedback() {
 
 function syncPlanDateField() {
   const needsDate = planMode.value === "date";
-  planMode.setAttribute("aria-expanded", String(needsDate));
   planDateField.hidden = !needsDate;
   planDate.disabled = !needsDate;
   planDate.required = needsDate;
@@ -557,12 +551,15 @@ function renderSavedTasks() {
     openButton.type = "button";
     openButton.id = `saved-open-${task.id}`;
     openButton.dataset.action = "open";
-    openButton.setAttribute("aria-label", `과제 열기: ${task.title}`);
+    openButton.setAttribute("aria-label", `다시 열기: ${task.title}`);
     openButton.addEventListener("click", () => openSavedTask(task.id));
     card.append(status, title, course, deadline, openButton);
     savedList.append(card);
   });
-  document.querySelector("#saved-result").textContent = `${visibleTasks.length}개 표시`;
+  const filterName = { all: "전체", active: "진행 중", done: "완료" }[currentFilter];
+  const resultText = `${filterName} 과제 ${visibleTasks.length}개 표시`;
+  const result = document.querySelector("#saved-result");
+  if (result.textContent !== resultText) result.textContent = resultText;
   savedEmpty.hidden = visibleTasks.length > 0;
   const hasTasks = savedTasks.length > 0;
   document.querySelector("#saved-empty-title").textContent = !hasTasks ? "아직 추가한 과제가 없어요" :
@@ -705,7 +702,8 @@ savedDialog.addEventListener("cancel", event => {
 });
 savedDialog.addEventListener("close", () => {
   const returnButton = document.getElementById(`saved-open-${detailTaskId}`);
-  if (!closedForNavigation.delete(savedDialog)) (returnButton || savedHeading).focus();
+  const selectedFilter = document.querySelector('#saved-filter [aria-pressed="true"]');
+  if (!closedForNavigation.delete(savedDialog)) (returnButton || selectedFilter).focus();
   detailTaskId = null;
 });
 savedDialog.addEventListener("keydown", event => {
@@ -743,6 +741,7 @@ function paintDestination(id) {
     if (selected) {
       link.setAttribute("aria-current", "location");
       navLocation.textContent = link.textContent;
+      document.title = link.textContent.trim() + " | 모아봄";
     } else {
       link.removeAttribute("aria-current");
     }
@@ -799,6 +798,19 @@ mainNav.addEventListener("click", event => {
   setMenuOpen(false);
   markDestination(id);
   visitSection(id);
+});
+
+// 화면뿐 아니라 키보드의 다음 이동 위치도 본문 안으로 옮깁니다.
+document.querySelector(".skip-link").addEventListener("click", event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  trackingScroll = false;
+  setMenuOpen(false);
+  if (location.hash !== "#main-content") history.pushState(null, "", "#main-content");
+  paintDestination("about");
+  const main = document.querySelector("#main-content");
+  main.scrollIntoView({ block: "start" });
+  main.focus({ preventScroll: true });
 });
 
 menuToggle.addEventListener("click", () => setMenuOpen(mainNav.hidden));

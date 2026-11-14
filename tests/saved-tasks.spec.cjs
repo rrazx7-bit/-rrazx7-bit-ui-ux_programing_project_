@@ -73,7 +73,7 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
   expect(title.length).toBe(60);
 
   function openTask(taskTitle) {
-    return page.getByRole('button', { name: `과제 열기: ${taskTitle}`, exact: true });
+    return page.getByRole('button', { name: `다시 열기: ${taskTitle}`, exact: true });
   }
 
   await expect(section).toBeVisible();
@@ -145,7 +145,7 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
   await expect(page.locator('#saved-first-plan')).toBeHidden();
   await expect(page.locator('#saved-show-all')).toBeVisible();
   await expect(count).toHaveText('전체 2개 · 진행 중 2개 · 완료 0개');
-  await expect(page.locator('#saved-result')).toHaveText('0개 표시');
+  await expect(page.locator('#saved-result')).toHaveText('완료 과제 0개 표시');
   await expectNoSavedOverflow(page);
   await section.screenshot({ path: testInfo.outputPath(`saved-filtered-${width}.png`) });
   await page.locator('#saved-show-all').click();
@@ -196,7 +196,7 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
   await expect(done).toHaveAttribute('aria-pressed', 'true');
   await expect(cards).toHaveCount(0);
   await close.click();
-  await expect(page.locator('#saved-heading')).toBeFocused();
+  await expect(done).toBeFocused();
   await expect(emptyTitle).toHaveText('완료한 과제가 없어요');
   await page.locator('#saved-show-all').click();
 
@@ -312,7 +312,7 @@ test('saved tasks: storage failures show feedback and preserve a usable page', a
     await invalidPage.locator('#plan-save-button').click();
     await expect(invalidPage.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
     await expect(invalidPage.locator('#saved-task-list .saved-task-card')).toHaveCount(2);
-    await expect(invalidPage.getByRole('button', { name: '과제 열기: 글', exact: true })).toBeVisible();
+    await expect(invalidPage.getByRole('button', { name: '다시 열기: 글', exact: true })).toBeVisible();
     expect((await invalidPage.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey)).tasks).toHaveLength(2);
     expect(invalidErrors).toEqual([]);
   } finally {

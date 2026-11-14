@@ -107,11 +107,11 @@ test('plan form: live validation, conditional data, final recheck and reset', as
   await expect(title).toHaveValue(enteredTitle.trim());
   await expect(count).toHaveText(`${enteredTitle.trim().length} / 60자`);
   await expect(mode).toHaveAttribute('aria-controls', 'plan-date-field');
-  await expect(mode).toHaveAttribute('aria-expanded', 'false');
+  await expect(mode).not.toHaveAttribute('aria-expanded');
   await expect(date).toBeDisabled();
   expect(await form.evaluate(node => new FormData(node).has('deadline'))).toBe(false);
   await mode.selectOption('date');
-  await expect(mode).toHaveAttribute('aria-expanded', 'true');
+  await expect(mode).not.toHaveAttribute('aria-expanded');
   await expect(page.locator('#plan-date-field')).toBeVisible();
   await expect(date).toBeEnabled();
   await page.locator('#plan-next-options').click();
@@ -121,7 +121,7 @@ test('plan form: live validation, conditional data, final recheck and reset', as
   await expect(page.locator('#plan-date-error')).toHaveText('');
   expect(await form.evaluate(node => new FormData(node).get('deadline'))).toBe('2030-11-20');
   await mode.selectOption('none');
-  await expect(mode).toHaveAttribute('aria-expanded', 'false');
+  await expect(mode).not.toHaveAttribute('aria-expanded');
   await expect(page.locator('#plan-date-field')).toBeHidden();
   await expect(date).toBeDisabled();
   await expect(date).not.toHaveAttribute('required', '');
@@ -161,7 +161,7 @@ test('plan form: live validation, conditional data, final recheck and reset', as
   }
   await expect(titleError).toHaveText('');
   await expect(page.locator('#plan-date-error')).toHaveText('');
-  await expect(mode).toHaveAttribute('aria-expanded', 'false');
+  await expect(mode).not.toHaveAttribute('aria-expanded');
   await expect(date).toBeDisabled();
   await expect(form).toHaveAttribute('aria-busy', 'false');
   await expect(save).toBeEnabled();

@@ -209,6 +209,7 @@ test('plan form: submitting locks duplicates and failed storage can retry unchan
   await expect(save).toHaveText('저장 중…');
   await expect(message).toContainText(/저장/);
   await expect(page.locator('#plan-restart')).toBeDisabled();
+  await expect(page.locator('#draft-discard')).toBeDisabled();
   await expect(page.locator('#saved-new-plan')).toBeDisabled();
   await expectNoFormOverflow(page);
   await page.locator('#plan-flow').screenshot({ path: testInfo.outputPath(`form-saving-${width}.png`), animations: 'disabled' });
@@ -220,6 +221,7 @@ test('plan form: submitting locks duplicates and failed storage can retry unchan
   await page.clock.runFor(1000);
   await expect(form).toHaveAttribute('aria-busy', 'false');
   await expect(message).toContainText('저장하지 못했어요');
+  await expect(page.locator('#draft-discard')).toBeEnabled();
   await expect(save).toBeEnabled();
   await expect(save).toHaveText('다시 저장하기');
   await expect(cards).toHaveCount(0);

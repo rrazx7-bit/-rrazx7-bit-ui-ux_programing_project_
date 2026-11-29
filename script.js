@@ -259,6 +259,10 @@ const planDialog = document.querySelector("#plan-confirm");
 const planConfirmSubmit = document.querySelector("#plan-confirm-submit");
 const planFinish = document.querySelector("#plan-finish");
 const planEdit = document.querySelector("#plan-edit");
+const planDraftKey = "moabom.planDraft.v1";
+const draftStatus = document.querySelector("#draft-status");
+const draftDiscard = document.querySelector("#draft-discard");
+const draftHint = draftStatus.textContent;
 const planSummaryFields = [
   ["#plan-summary-title", "#plan-done-title-text"],
   ["#plan-summary-course", "#plan-done-course"],
@@ -270,12 +274,13 @@ let confirmedPlan = null;
 let currentSavedTaskId = null;
 let planSubmitState = "idle";
 let lockedPlanControls = [];
+let hasStoredDraft = false;
 const planModal = createDialogController(planDialog, {
   initialFocus: () => document.querySelector("#plan-confirm-cancel"),
   returnFocus: () => currentPlanStep === 3 ? planFinish : null
 });
 
-function showPlanStep(step) {
+function showPlanStep(step, saveDraft = true) {
   markDestination("plan-flow");
   currentPlanStep = step;
   planSteps.forEach(function (element) {
@@ -288,6 +293,85 @@ function showPlanStep(step) {
   planFlow.scrollIntoView({ block: "start" });
   const focusTargets = [planTitle, planMode, document.querySelector("#plan-review-title"), document.querySelector("#plan-done-title")];
   focusTargets[step - 1].focus({ preventScroll: true });
+  if (saveDraft) savePlanDraft();
+}
+
+function showDraftNotice(text, canDiscard, state = "info") {
+  draftDiscard.hidden = !canDiscard;
+  draftStatus.dataset.state = state;
+  if (draftStatus.textContent !== text) draftStatus.textContent = text;
+}
+
+function clearPlanDraft(message) {
+  try {
+    sessionStorage.removeItem(planDraftKey);
+    hasStoredDraft = false;
+    showDraftNotice(message, false);
+  } catch {
+    showDraftNotice("이 탭의 임시 내용을 지우지 못했어요. 새로고침하면 이전 내용이 다시 나타날 수 있어요.", false, "warning");
+  }
+}
+
+function savePlanDraft() {
+  if (!planStarted || currentSavedTaskId || planSubmitState === "loading") return;
+  const draft = {
+    version: 1, step: currentPlanStep, title: planTitle.value, course: planCourse.value,
+    mode: planMode.value, deadline: planMode.value === "date" ? planDate.value : ""
+  };
+  if (!draft.title && !draft.course && !draft.mode) {
+    if (hasStoredDraft || !draftDiscard.hidden) clearPlanDraft(draftHint);
+    return;
+  }
+  try {
+    sessionStorage.setItem(planDraftKey, JSON.stringify(draft));
+    hasStoredDraft = true;
+    showDraftNotice("이 탭에 임시 보관했어요. 새로고침해도 여기서 이어 쓸 수 있어요.", true);
+  } catch {
+    showDraftNotice("변경 내용을 이 탭에 임시 보관하지 못했어요. 새로고침하면 방금 입력한 내용이 사라질 수 있어요.", true, "warning");
+  }
+}
+
+// 값만 먼저 불러옵니다. 다른 메뉴 주소에서 새로고침한 사람을 계획 화면으로 이동시키지 않습니다.
+function restorePlanDraft() {
+  let raw;
+  try {
+    raw = sessionStorage.getItem(planDraftKey);
+  } catch {
+    showDraftNotice("이 탭의 임시 내용을 읽지 못했어요. 새로고침 전에는 목록에 저장해 주세요.", false, "warning");
+    return;
+  }
+  if (raw === null) return;
+  try {
+    const draft = JSON.parse(raw);
+    if (!draft || draft.version !== 1 ||
+        !["title", "course", "mode", "deadline"].every(key => typeof draft[key] === "string")) {
+      throw new Error("Invalid draft");
+    }
+    planTitle.value = draft.title.slice(0, 60);
+    planCourse.value = draft.course.slice(0, 30);
+    planMode.value = ["date", "none"].includes(draft.mode) ? draft.mode : "";
+    syncPlanDateField();
+    planDate.value = planMode.value === "date" ? draft.deadline : "";
+    updatePlanTitleFeedback();
+    if (!planTitle.value && !planCourse.value && !planMode.value) {
+      clearPlanDraft(draftHint);
+      return;
+    }
+    let step = Number.isInteger(draft.step) && draft.step >= 1 && draft.step <= 4 ? draft.step : 1;
+    if (titleProblem() || courseProblem()) step = 1;
+    else if (step >= 3 && (modeProblem() || dateProblem())) step = 2;
+    if (step >= 3) renderPlanSummary();
+    if (step === 4) confirmedPlan = collectPlan();
+    currentPlanStep = step;
+    planStarted = true;
+    planStart.textContent = "계획 이어서 보기";
+    hasStoredDraft = true;
+    const next = ["1단계에서 과제 이름과 과목을 이어 작성하세요.", "2단계에서 마감 방식을 확인하세요.",
+      "3단계에서 계획 내용을 확인하세요.", "확정한 계획을 ‘내 과제에 추가’하면 목록에 저장돼요."];
+    showDraftNotice("작성 내용을 불러왔어요. " + next[step - 1], true);
+  } catch {
+    clearPlanDraft("이전 임시 내용을 읽을 수 없어 빈 계획을 열었어요. 과제 이름부터 입력해 주세요.");
+  }
 }
 
 function clearPlanError(input, message) {
@@ -394,16 +478,17 @@ function startPlan() {
     planTitle.value = taskNameInput.value.trim();
     planStarted = true;
     updatePlanTitleFeedback();
+    if (planTitle.value) savePlanDraft();
   }
   planFlow.hidden = false;
   planStart.setAttribute("aria-expanded", "true");
   planStart.textContent = "계획 이어서 보기";
-  showPlanStep(currentPlanStep);
+  showPlanStep(currentPlanStep, false);
 }
 
 function setPlanSubmitState(state, message) {
   if (state === "loading") {
-    const controls = [...planForm.querySelectorAll("input, select, button"), planStart,
+    const controls = [...planForm.querySelectorAll("input, select, button"), planStart, draftDiscard,
       document.querySelector("#saved-new-plan"), document.querySelector("#saved-first-plan")];
     lockedPlanControls = controls.map(control => [control, control.disabled]);
     controls.forEach(control => { control.disabled = true; });
@@ -441,7 +526,8 @@ function restartPlan() {
       document.querySelector(selector).textContent = "";
     });
   });
-  showPlanStep(1);
+  clearPlanDraft("빈 계획을 열었어요. 과제 이름부터 입력해 주세요.");
+  showPlanStep(1, false);
 }
 
 function handlePlanSubmit(event) {
@@ -501,6 +587,9 @@ planEdit.addEventListener("click", () => {
 });
 document.querySelector("#plan-confirm-cancel").addEventListener("click", () => planModal.close());
 document.querySelector("#plan-restart").addEventListener("click", restartPlan);
+draftDiscard.addEventListener("click", restartPlan);
+planForm.addEventListener("input", savePlanDraft);
+planForm.addEventListener("change", savePlanDraft);
 syncPlanDateField();
 updatePlanTitleFeedback();
 
@@ -680,6 +769,7 @@ async function addPlanToList() {
     currentSavedTaskId = task.id;
     setPlanSubmitState("success", "내 과제 목록에 추가했어요.");
   }
+  clearPlanDraft("이 탭의 임시 내용을 지웠어요.");
   renderSavedTasks();
   if (location.hash === "#plan-flow") planViewList.focus({ preventScroll: true });
 }
@@ -953,6 +1043,7 @@ window.addEventListener("scrollend", () => {
 
 document.querySelector("#plan-nav-item").hidden = false;
 navigationBar.classList.add("is-ready");
+restorePlanDraft();
 restoreDestination();
 new ResizeObserver(() => {
   if (menuToggle.getAttribute("aria-expanded") === "false") {

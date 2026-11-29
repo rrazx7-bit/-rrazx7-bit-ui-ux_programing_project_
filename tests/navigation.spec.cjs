@@ -103,7 +103,7 @@ test('메뉴: 목적지, 키보드, 방문 기록과 화면 너비 전환', asyn
   await select('plan-flow');
   await page.reload();
   await expectPosition('plan-flow');
-  await expect(title).toHaveValue('');
+  await expect(title).toHaveValue('팀 발표 자료 모으기');
 
   // 제목에 초점이 있는 상태에서 실제로 스크롤하면 주소와 강조만 바뀝니다.
   await select('features');

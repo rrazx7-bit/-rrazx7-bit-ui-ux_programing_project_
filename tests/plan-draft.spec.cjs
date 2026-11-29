@@ -1,0 +1,212 @@
+const { test, expect } = require('@playwright/test');
+
+const draftKey = 'moabom.planDraft.v1';
+const tasksKey = 'moabom.tasks.v1';
+const existing = { id: 'baseline', title: '이미 보관한 과제', course: '', deadline: '', completed: true };
+const sample = { title: '도서관 자료 조사', course: '정보활용', deadline: '2030-12-10' };
+const readDraft = page => page.evaluate(key => sessionStorage.getItem(key), draftKey);
+const readTasks = page => page.evaluate(key => JSON.parse(localStorage.getItem(key))?.tasks || [], tasksKey);
+const step = (page, n) => page.locator(`.plan-step[data-step="${n}"]`);
+const status = page => page.locator('#draft-status');
+
+async function reloadAtStep(page, n) {
+  await page.reload();
+  await expect(page).toHaveURL(/#plan-flow$/);
+  await expect(step(page, n)).toBeVisible();
+  await expect(page.locator('.plan-step:visible')).toHaveCount(1);
+  await expect(status(page)).toHaveAttribute('role', 'status');
+  await expect(status(page)).toContainText('작성 내용을 불러왔어요.');
+  await expect(status(page)).toContainText(n === 4 ? '내 과제에 추가' : `${n}단계`);
+}
+
+async function seedSaved(page) {
+  await page.addInitScript(({ key, existing }) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ version: 1, tasks: [existing] }));
+  }, { key: tasksKey, existing });
+}
+
+async function confirm(page) {
+  await page.locator('#plan-finish').click();
+  await page.locator('#plan-confirm-submit').click();
+  await expect(step(page, 4)).toBeVisible();
+}
+
+async function expectEmptyPlan(page) {
+  await expect(step(page, 1)).toBeVisible();
+  for (const id of ['plan-title', 'plan-course', 'plan-deadline-mode', 'plan-date']) {
+    await expect(page.locator(`#${id}`)).toHaveValue('');
+  }
+  await expect(page.locator('#plan-date')).toBeDisabled();
+  await expect(page.locator('#plan-title-count')).toHaveText('0 / 60자');
+  await expect(status(page)).not.toContainText('작성 내용을 불러왔어요.');
+}
+
+// This is developer QA, not a substitute for observation of a participant.
+test('초안: 같은 탭에서 입력·선택·검토·확정 단계를 복구하고 최종 저장만 목록에 반영한다', async ({ page, context }, testInfo) => {
+  await seedSaved(page);
+  await page.goto('./#plan-flow');
+  const name = page.locator('#plan-title');
+  const course = page.locator('#plan-course');
+  const mode = page.locator('#plan-deadline-mode');
+  const date = page.locator('#plan-date');
+  const typed = `  ${sample.title}  `;
+  await name.fill(typed);
+  await course.fill(sample.course);
+  await reloadAtStep(page, 1);
+  await expect(name).toHaveValue(typed);
+  await expect(course).toHaveValue(sample.course);
+  await expect(page.locator('#plan-title-count')).toHaveText(`${typed.length} / 60자`);
+
+  await page.locator('#plan-next-details').click();
+  await mode.selectOption('date');
+  await date.fill(sample.deadline);
+  await reloadAtStep(page, 2);
+  await expect(mode).toHaveValue('date');
+  await expect(date).toBeEnabled();
+  await expect(date).toHaveValue(sample.deadline);
+  await page.locator('#plan-next-options').click();
+  await reloadAtStep(page, 3);
+  await expect(page.locator('#plan-summary-title')).toHaveText(sample.title);
+  await expect(page.locator('#plan-summary-course')).toHaveText(sample.course);
+  await expect(page.locator('#plan-summary-deadline')).toHaveText(sample.deadline);
+  expect(await readTasks(page)).toEqual([existing]);
+  await page.locator('#plan-flow').screenshot({ path: testInfo.outputPath(`draft-recovered-review-${testInfo.project.use.viewport.width}.png`) });
+
+  // An independent tab in the SAME browser context can see the saved list, but not the draft.
+  const other = await context.newPage();
+  try {
+    await other.goto(page.url());
+    await expectEmptyPlan(other);
+    expect(await readDraft(other)).toBeNull();
+    expect(await readTasks(other)).toEqual([existing]);
+  } finally { await other.close(); }
+
+  // A second refresh from the open confirmation returns to review without auto-confirming.
+  await page.locator('#plan-finish').click();
+  await expect(page.locator('#plan-confirm')).toBeVisible();
+  await reloadAtStep(page, 3);
+  await expect(page.locator('#plan-confirm')).toBeHidden();
+  await confirm(page);
+  await reloadAtStep(page, 4);
+  await expect(page.locator('#plan-done-title-text')).toHaveText(sample.title);
+  await expect(page.locator('#plan-done-deadline')).toHaveText(sample.deadline);
+  await expect(page.locator('#plan-save-button')).toBeEnabled();
+  expect(await readTasks(page)).toEqual([existing]);
+  await page.locator('#plan-save-button').press('Enter');
+  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+  expect(await readDraft(page)).toBeNull();
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expectEmptyPlan(page);
+    expect(await readDraft(page)).toBeNull();
+    const tasks = await readTasks(page);
+    expect(tasks).toHaveLength(2);
+    expect(tasks).toContainEqual(existing);
+    expect(tasks.find(task => task.title === sample.title)).toMatchObject({ ...sample, completed: false });
+  }
+});
+
+test('초안: 처음부터 입력하면 기존 목록은 남고 저장 실패 뒤에는 마감 없는 계획을 이어서 저장한다', async ({ page }) => {
+  await seedSaved(page);
+  await page.goto('./#plan-flow');
+  const name = page.locator('#plan-title');
+  const mode = page.locator('#plan-deadline-mode');
+  await name.fill('지울 초안');
+  await page.locator('#plan-course').fill('자료 조사');
+  await page.locator('#plan-next-details').click();
+  await mode.selectOption('date');
+  await page.locator('#plan-date').fill(sample.deadline);
+  await reloadAtStep(page, 2);
+  // Follow the real tab order from the restored step's first field to the reset action.
+  const discard = page.locator('#draft-discard');
+  await expect(mode).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(discard).toBeFocused();
+  expect(await discard.evaluate(node => node.matches(':focus-visible') &&
+    getComputedStyle(node).outlineStyle !== 'none' && parseFloat(getComputedStyle(node).outlineWidth) >= 3)).toBe(true);
+  await page.keyboard.press('Enter');
+  await expectEmptyPlan(page);
+  await expect(name).toBeFocused();
+  expect(await readDraft(page)).toBeNull();
+  await page.reload();
+  await expectEmptyPlan(page);
+  expect(await readTasks(page)).toEqual([existing]);
+
+  const retryTitle = '읽을 자료 모으기';
+  await name.fill(retryTitle);
+  await page.locator('#plan-next-details').click();
+  await mode.selectOption('date');
+  await page.locator('#plan-date').fill(sample.deadline);
+  await mode.selectOption('none');
+  await reloadAtStep(page, 2);
+  await expect(mode).toHaveValue('none');
+  await expect(page.locator('#plan-date')).toBeDisabled();
+  await expect(page.locator('#plan-date')).toHaveValue('');
+  await page.locator('#plan-next-options').click();
+  await confirm(page);
+  // Block only the persistent task write for this document; drafts remain available.
+  await page.evaluate(key => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key) throw new DOMException('Storage is full', 'QuotaExceededError');
+      return original.call(this, name, value);
+    };
+  }, tasksKey);
+  await page.locator('#plan-save-button').click();
+  await expect(page.locator('#plan-save-message')).toContainText('저장하지 못했어요');
+  expect(await readDraft(page)).not.toBeNull();
+  expect(await readTasks(page)).toEqual([existing]);
+  await reloadAtStep(page, 4);
+  await expect(page.locator('#plan-done-title-text')).toHaveText(retryTitle);
+  await expect(page.locator('#plan-done-deadline')).toHaveText('마감일 없음');
+  await page.locator('#plan-save-button').click();
+  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+  expect(await readDraft(page)).toBeNull();
+  expect(await readTasks(page)).toHaveLength(2);
+});
+
+test('초안: 손상된 값이나 사용할 수 없는 임시 저장소가 있어도 기존 목록과 최종 저장을 보호한다', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await seedSaved(page);
+  await page.goto('./#plan-flow');
+  const invalid = ['{invalid-json', JSON.stringify({ version: 99, step: 4, title: '호환되지 않는 초안', course: '', mode: 'none', deadline: '' })];
+  for (const value of invalid) {
+    await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), { key: draftKey, value });
+    await page.reload();
+    await expectEmptyPlan(page);
+    expect(await readDraft(page)).toBeNull();
+    await expect(status(page)).toContainText('빈 계획');
+    expect(await readTasks(page)).toEqual([existing]);
+  }
+
+  // Usable input from an inconsistent draft remains editable; a missing required date
+  // must never be treated as a confirmed or saved plan.
+  await page.evaluate(key => sessionStorage.setItem(key, JSON.stringify({
+    version: 1, step: 4, title: '날짜 보완하기', course: '', mode: 'date', deadline: ''
+  })), draftKey);
+  await reloadAtStep(page, 2);
+  await expect(page.locator('#plan-title')).toHaveValue('날짜 보완하기');
+  await expect(page.locator('#plan-date')).toBeEnabled();
+  await expect(page.locator('#plan-date')).toHaveValue('');
+  await page.locator('#draft-discard').click();
+
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', { configurable: true, get() { throw new DOMException('Unavailable', 'SecurityError'); } });
+  });
+  await page.reload();
+  await expectEmptyPlan(page);
+  await page.locator('#plan-title').fill('저장소 제한에서 작성');
+  await expect(status(page)).toContainText('임시 보관하지 못했어요');
+  await page.locator('#plan-next-details').click();
+  await page.locator('#plan-deadline-mode').selectOption('none');
+  await page.locator('#plan-next-options').click();
+  await confirm(page);
+  await page.locator('#plan-save-button').click();
+  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+  const tasks = await readTasks(page);
+  expect(tasks).toHaveLength(2);
+  expect(tasks).toContainEqual(existing);
+  expect(tasks.some(task => task.title === '저장소 제한에서 작성')).toBe(true);
+  expect(pageErrors).toEqual([]);
+});

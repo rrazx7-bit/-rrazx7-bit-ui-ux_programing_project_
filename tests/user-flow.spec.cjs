@@ -248,13 +248,16 @@ test('planning flow: validation, branches, review, confirmation and restart', as
   await expect(page.locator('#plan-done-title-text').locator('b')).toHaveCount(0);
   expect(page.url()).toBe(plannerURL);
 
-  // 직접 공유할 수 있는 계획 주소는 새로고침해도 같은 목적지를 열고, 초안만 비웁니다.
+  // 계획만 확정하고 목록에는 아직 저장하지 않은 상태에서 새로고침합니다.
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page).toHaveURL(plannerURL);
-  await expectStep(1);
-  await expect(title).toHaveValue('');
+  await expectStep(4);
+  await expect(title).toHaveValue(literalTitle);
   await expect(course).toHaveValue('');
-  await expect(mode).toHaveValue('');
+  await expect(mode).toHaveValue('none');
   await expect(date).toHaveValue('');
+  await expectSummary('plan-done', literalTitle, '미지정', '마감일 없음');
+  await expect(page.locator('#plan-save-button')).toBeEnabled();
+  await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

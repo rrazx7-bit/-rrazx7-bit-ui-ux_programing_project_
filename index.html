@@ -6,7 +6,7 @@
   <meta name="description" content="모아봄은 대학생의 과제와 마감일을 한곳에 모아 오늘 할 일을 정리하는 서비스입니다.">
   <title>모아봄 | 대학생을 위한 과제 관리</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2328543c'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e9f0e2'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=860313ae">
+  <link rel="stylesheet" href="style.css?v=59e24451">
 </head>
 <body>
   <!--
@@ -151,7 +151,10 @@
       <p class="section-number">하나씩 정리하는 내 할 일</p>
       <h2 id="plan-heading">과제 계획 세우기</h2>
       <p id="plan-progress" class="plan-progress" role="status" aria-live="polite" aria-atomic="true">1 / 3 · 과제 입력</p>
-      <p class="plan-note">작성 중인 내용은 새로고침하면 지워져요. 완료 후 ‘내 과제에 추가’를 누르면 이 브라우저에 보관됩니다.</p>
+      <div class="draft-notice">
+        <p id="draft-status" role="status" aria-live="polite" aria-atomic="true">작성 중인 계획은 이 탭에 임시 보관해요. 목록에 남기려면 마지막에 ‘내 과제에 추가’를 눌러 주세요.</p>
+        <button class="button button--secondary secondary-button" id="draft-discard" type="button" hidden>처음부터 입력하기</button>
+      </div>
 
       <form id="plan-form" novalidate aria-busy="false">
       <div class="plan-step" data-step="1">
@@ -341,7 +344,7 @@
             </button>
           </h4>
           <div class="accordion-panel" id="help-storage-panel" role="region" aria-labelledby="help-storage-trigger" hidden>
-            <p>‘내 과제에 추가’를 누르면 지금 사용하는 브라우저에 보관됩니다. 같은 브라우저에서 다시 열면 목록이 남아 있어요. 다른 기기와는 동기화되지 않으며, 브라우저 데이터를 지우면 목록도 사라집니다.</p>
+            <p>작성 중인 계획은 같은 탭에서 새로고침해도 이어 쓸 수 있어요. ‘내 과제에 추가’를 눌러야 목록에 남습니다. 저장한 목록은 같은 브라우저에서 다시 열 수 있고 다른 기기와는 동기화되지 않아요. 브라우저 데이터를 지우면 목록도 사라집니다.</p>
           </div>
         </div>
         <div class="accordion-item">
@@ -397,6 +400,6 @@
     <p><a href="week1/index.html">초기 버전 보기</a> · <a href="https://github.com/rrazx7-bit/-rrazx7-bit-ui-ux_programing_project_">프로젝트 GitHub 저장소 보기</a></p>
     </div>
   </footer>
-  <script src="script.js?v=371f6e71"></script>
+  <script src="script.js?v=1b323d23"></script>
 </body>
 </html>

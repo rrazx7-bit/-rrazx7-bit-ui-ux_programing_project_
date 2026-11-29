@@ -923,9 +923,13 @@ input[aria-invalid="true"] {
   overflow-wrap: anywhere;
 }
 
-.plan-complete {
+.plan-flow.is-complete .plan-complete {
   border-color: #a3bc91;
   background-color: #f6faf2;
+}
+
+.plan-complete [hidden] {
+  display: none;
 }
 
 .completion-mark {

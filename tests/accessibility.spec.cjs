@@ -295,12 +295,10 @@ test('accessibility: keyboard plan, validation, dialogs, save, filtering and del
   await page.keyboard.press('Enter');
   await expect(confirm).toBeHidden();
   await expect(page.locator('#plan-finish')).toBeFocused();
+  await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#plan-done-title')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#plan-save-button')).toBeFocused();
+  await expect(page.locator('#plan-confirm-submit')).toBeFocused();
   await page.clock.pauseAt(new Date('2026-11-14T01:00:00Z'));
   await page.keyboard.press('Enter');
   await expect(page.locator('#plan-form')).toHaveAttribute('aria-busy', 'true');
@@ -311,7 +309,8 @@ test('accessibility: keyboard plan, validation, dialogs, save, filtering and del
   await page.keyboard.press('Enter');
   await page.clock.runFor(1000);
   await page.clock.resume();
-  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+  await expect(page.locator('#plan-save-message')).toHaveAttribute('data-state', 'success');
+  await expect(page.locator('#plan-save-button')).toBeHidden();
   await expect(page.locator('#plan-view-list')).toBeFocused();
   const cards = page.locator('#saved-task-list .saved-task-card');
   await expect(cards).toHaveCount(1);

@@ -58,7 +58,7 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
   const count = page.locator('#saved-count');
   const empty = page.locator('#saved-empty');
   const emptyTitle = page.locator('#saved-empty-title');
-  const save = page.locator('#plan-save-button');
+  const retry = page.locator('#plan-save-button');
   const saveMessage = page.locator('#plan-save-message');
   const viewList = page.locator('#plan-view-list');
   const dialog = page.locator('#saved-task-dialog');
@@ -92,13 +92,9 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
   await expect(page.locator('#plan-title')).toBeFocused();
   await expect(page.locator('#plan-title')).toHaveValue('');
   await completePlan(page, title, 'UI/UX 프로그래밍', '2030-11-21');
-  await expect(save).toBeEnabled();
-  await expect(viewList).toBeDisabled();
-  await expect(saveMessage).toHaveText('목록에 추가하면 이 브라우저에서 다시 열 수 있어요.');
-  await save.click();
-  await expect(save).toBeDisabled();
-  await expect(save).toHaveText('목록에 추가됨');
-  await expect(saveMessage).toHaveText('내 과제 목록에 추가했어요.');
+  await expect(saveMessage).toHaveAttribute('data-state', 'success');
+  await expect(retry).toBeHidden();
+  await expect(viewList).toBeFocused();
   await expect(cards).toHaveCount(1);
   await expect(cards.first().locator('.saved-task-title')).toHaveText(title);
   await expect(cards.first().locator('.saved-task-title b')).toHaveCount(0);
@@ -117,7 +113,6 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
   await expect(page.locator('#plan-title')).toHaveValue('');
   await expect(cards).toHaveCount(1);
   await completePlan(page, secondTitle, '', '2030-11-20');
-  await save.click();
   await expect(cards).toHaveCount(2);
   await expect(cards.locator('.saved-task-title')).toHaveText([secondTitle, title]);
   await expect(cards.first().locator('.saved-course')).toHaveText('과목 미지정');
@@ -128,14 +123,31 @@ test('saved tasks: add, reopen, filter, complete, cancel deletion and persist', 
 
   // A new draft resets only the planning flow; adding the same result again does not duplicate it.
   await page.locator('#plan-restart').click();
-  await expect(save).toBeEnabled();
+  await expect(retry).toBeHidden();
   await expect(viewList).toBeDisabled();
   await expect(cards).toHaveCount(2);
   await completePlan(page, title, 'UI/UX 프로그래밍', '2030-11-21');
-  await save.click();
   await expect(saveMessage).toHaveText('같은 계획이 이미 목록에 있어요. 기존 과제를 확인해 주세요.');
-  await expect(save).toBeDisabled();
+  await expect(retry).toBeHidden();
   await expect(cards).toHaveCount(2);
+
+  if (width === 1100) {
+    // Another tab replaces the saved list while this tab still remembers the duplicate.
+    const peerTask = { id: 'other-tab-task', title: secondTitle, course: '현대 디자인', deadline: '2030-11-20', completed: false };
+    const peer = await page.context().newPage();
+    try {
+      await peer.goto(page.url());
+      await peer.evaluate(({ key, task }) => localStorage.setItem(key, JSON.stringify({ version: 1, tasks: [task] })), { key: storageKey, task: peerTask });
+    } finally {
+      await peer.close();
+    }
+    await page.locator('#plan-restart').click();
+    await completePlan(page, title, 'UI/UX 프로그래밍', '2030-11-21');
+    await expect(saveMessage).toHaveText('내 과제 목록에 추가했어요.');
+    const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).tasks, storageKey);
+    expect(stored).toHaveLength(2);
+    expect(stored).toEqual(expect.arrayContaining([peerTask, expect.objectContaining({ title, course: 'UI/UX 프로그래밍' })]));
+  }
 
   await done.press('Enter');
   await expect(done).toHaveAttribute('aria-pressed', 'true');
@@ -259,7 +271,6 @@ test('saved tasks: storage failures show feedback and preserve a usable page', a
   await page.goto('./', { waitUntil: 'networkidle' });
   await page.locator('#saved-first-plan').click();
   await completePlan(page, '저장 실패에서도 확인할 과제', '', '');
-  await page.locator('#plan-save-button').click();
   await expect(page.locator('#saved-storage-message')).toBeVisible();
   await expect(page.locator('#saved-storage-message')).toContainText(/저장/);
   await expect(page.locator('#plan-save-message')).toContainText('저장하지 못했어요');
@@ -273,7 +284,7 @@ test('saved tasks: storage failures show feedback and preserve a usable page', a
   await expect(page.locator('#plan-title')).toBeFocused();
   await expect(page.locator('#plan-title')).toHaveValue('저장 실패에서도 확인할 과제');
   await expect(page.locator('#plan-deadline-mode')).toHaveValue('none');
-  await expect(page.locator('#plan-save-button')).toHaveText('내 과제에 추가');
+  await expect(page.locator('#plan-save-button')).toBeHidden();
   await expectNoSavedOverflow(page);
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(0);
@@ -300,7 +311,7 @@ test('saved tasks: storage failures show feedback and preserve a usable page', a
     await expect(invalidPage.locator('#plan-title')).toBeFocused();
     await expect(invalidPage.locator('#plan-flow')).toBeVisible();
     await completePlan(invalidPage, '기존 목록을 지키며 새 계획 보관', '', '');
-    await invalidPage.locator('#plan-save-button').click();
+    await expect(invalidPage.locator('#plan-save-button')).toBeFocused();
     await expect(invalidPage.locator('#plan-save-button')).toHaveText('다시 저장하기');
     await expect(invalidPage.locator('#saved-task-list .saved-task-card')).toHaveCount(0);
     expect(await invalidPage.evaluate(key => localStorage.getItem(key), storageKey)).toBe('{broken');
@@ -310,7 +321,7 @@ test('saved tasks: storage failures show feedback and preserve a usable page', a
       tasks: [{ id: 'older-task', title: '글', course: '', deadline: '', completed: false }]
     })), storageKey);
     await invalidPage.locator('#plan-save-button').click();
-    await expect(invalidPage.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+    await expect(invalidPage.locator('#plan-save-message')).toHaveAttribute('data-state', 'success');
     await expect(invalidPage.locator('#saved-task-list .saved-task-card')).toHaveCount(2);
     await expect(invalidPage.getByRole('button', { name: '다시 열기: 글', exact: true })).toBeVisible();
     expect((await invalidPage.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey)).tasks).toHaveLength(2);

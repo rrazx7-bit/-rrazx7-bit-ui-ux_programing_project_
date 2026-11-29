@@ -259,7 +259,11 @@ test('components: repeated cards update one task and both dialogs keep keyboard 
   await page.locator('#plan-finish').press('Enter');
   await page.locator('#plan-confirm-submit').press('Enter');
   await expect(confirm).toBeHidden();
-  await expect(page.locator('#plan-done-title')).toBeFocused();
+  await expect(page.locator('#plan-view-list')).toBeFocused();
+  const afterConfirmation = await readStored();
+  expect(afterConfirmation).toHaveLength(3);
+  expect(afterConfirmation.slice(0, 2)).toEqual(initialTasks);
+  expect(afterConfirmation[2]).toMatchObject({ title: '확인 후 이어 작성할 계획', course: '서비스 기획', deadline: '', completed: false });
 
   // A direct card action uses the same storage warning path as the detail dialog.
   await visit(page, 'my-tasks');
@@ -278,6 +282,6 @@ test('components: repeated cards update one task and both dialogs keep keyboard 
   await expect(page.locator('#saved-storage-message')).toBeVisible();
   await expect(page.locator('#saved-storage-message')).toContainText('저장하지 못했어요');
   await expect(page.locator('#saved-list-message')).toContainText('이번 변경은 저장하지 못했어요.');
-  expect(await readStored()).toEqual(initialTasks);
+  expect(await readStored()).toEqual(afterConfirmation);
   expect(errors).toEqual([]);
 });

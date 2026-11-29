@@ -201,11 +201,17 @@ test('planning flow: validation, branches, review, confirmation and restart', as
   await expectStep(3);
   await expect(finish).toBeFocused();
   await expectSummary('plan-summary', editedTitle, '서비스 기획', '2030-11-21');
+  // Neither kind of cancellation writes a card. The modal confirmation is the one commit action.
+  const cards = page.locator('#saved-task-list .saved-task-card');
+  await expect(cards).toHaveCount(0);
   await finish.click();
   await confirm.click();
   await expect(dialog).toBeHidden();
   await expectStep(4);
-  await expect(page.locator('#plan-done-title')).toBeFocused();
+  await expect(page.locator('#plan-view-list')).toBeFocused();
+  await expect(page.locator('#plan-save-button')).toBeHidden();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.locator('.saved-task-title')).toHaveText(editedTitle);
   await expectSummary('plan-done', editedTitle, '서비스 기획', '2030-11-21');
   await flow.screenshot({ path: testInfo.outputPath(`plan-done-${width}.png`) });
   expect(page.url()).toBe(plannerURL);
@@ -248,16 +254,13 @@ test('planning flow: validation, branches, review, confirmation and restart', as
   await expect(page.locator('#plan-done-title-text').locator('b')).toHaveCount(0);
   expect(page.url()).toBe(plannerURL);
 
-  // 계획만 확정하고 목록에는 아직 저장하지 않은 상태에서 새로고침합니다.
+  // Confirming once persisted both plans; reloading must not recreate a draft or duplicate a card.
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page).toHaveURL(plannerURL);
-  await expectStep(4);
-  await expect(title).toHaveValue(literalTitle);
-  await expect(course).toHaveValue('');
-  await expect(mode).toHaveValue('none');
-  await expect(date).toHaveValue('');
-  await expectSummary('plan-done', literalTitle, '미지정', '마감일 없음');
-  await expect(page.locator('#plan-save-button')).toBeEnabled();
-  await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(0);
+  await expectStep(1);
+  for (const input of [title, course, mode, date]) await expect(input).toHaveValue('');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.locator('.saved-task-title')).toHaveText([editedTitle, literalTitle]);
+  await expect(cards.locator('.saved-task-title b')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

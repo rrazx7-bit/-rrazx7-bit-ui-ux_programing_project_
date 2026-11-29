@@ -16,7 +16,7 @@ async function reloadAtStep(page, n) {
   await expect(page.locator('.plan-step:visible')).toHaveCount(1);
   await expect(status(page)).toHaveAttribute('role', 'status');
   await expect(status(page)).toContainText('작성 내용을 불러왔어요.');
-  await expect(status(page)).toContainText(n === 4 ? '내 과제에 추가' : `${n}단계`);
+  await expect(status(page)).toContainText(`${n}단계`);
 }
 
 async function seedSaved(page) {
@@ -42,8 +42,9 @@ async function expectEmptyPlan(page) {
 }
 
 // This is developer QA, not a substitute for observation of a participant.
-test('초안: 같은 탭에서 입력·선택·검토·확정 단계를 복구하고 최종 저장만 목록에 반영한다', async ({ page, context }, testInfo) => {
+test('초안: 입력·선택·검토를 복구하고 저장이 중단되어도 확정 한 번으로 목록에 남긴다', async ({ page, context }, testInfo) => {
   await seedSaved(page);
+  await page.clock.install({ time: new Date('2026-11-29T00:00:00Z') });
   await page.goto('./#plan-flow');
   const name = page.locator('#plan-title');
   const course = page.locator('#plan-course');
@@ -86,14 +87,25 @@ test('초안: 같은 탭에서 입력·선택·검토·확정 단계를 복구�
   await expect(page.locator('#plan-confirm')).toBeVisible();
   await reloadAtStep(page, 3);
   await expect(page.locator('#plan-confirm')).toBeHidden();
+  // Interrupt a confirmed write *before* persistence. Reload may restore review, never commit by itself.
+  await page.locator('#plan-finish').click();
+  await page.clock.pauseAt(new Date('2026-11-29T01:00:00Z'));
+  await page.locator('#plan-confirm-submit').press('Enter');
+  await expect(page.locator('#plan-form')).toHaveAttribute('aria-busy', 'true');
+  expect(await readTasks(page)).toEqual([existing]);
+  expect(await readDraft(page)).not.toBeNull();
+  await reloadAtStep(page, 3);
+  await page.clock.resume();
+  await expect(page.locator('#plan-summary-title')).toHaveText(sample.title);
+  await expect(page.locator('#plan-summary-deadline')).toHaveText(sample.deadline);
+  expect(await readTasks(page)).toEqual([existing]);
+
   await confirm(page);
-  await reloadAtStep(page, 4);
+  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+  await expect(page.locator('#plan-save-button')).toBeHidden();
+  await expect(page.locator('#plan-view-list')).toBeFocused();
   await expect(page.locator('#plan-done-title-text')).toHaveText(sample.title);
   await expect(page.locator('#plan-done-deadline')).toHaveText(sample.deadline);
-  await expect(page.locator('#plan-save-button')).toBeEnabled();
-  expect(await readTasks(page)).toEqual([existing]);
-  await page.locator('#plan-save-button').press('Enter');
-  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
   expect(await readDraft(page)).toBeNull();
   for (let i = 0; i < 2; i++) {
     await page.reload();
@@ -143,7 +155,6 @@ test('초안: 처음부터 입력하면 기존 목록은 남고 저장 실패 �
   await expect(page.locator('#plan-date')).toBeDisabled();
   await expect(page.locator('#plan-date')).toHaveValue('');
   await page.locator('#plan-next-options').click();
-  await confirm(page);
   // Block only the persistent task write for this document; drafts remain available.
   await page.evaluate(key => {
     const original = Storage.prototype.setItem;
@@ -152,14 +163,26 @@ test('초안: 처음부터 입력하면 기존 목록은 남고 저장 실패 �
       return original.call(this, name, value);
     };
   }, tasksKey);
-  await page.locator('#plan-save-button').click();
+  await confirm(page);
   await expect(page.locator('#plan-save-message')).toContainText('저장하지 못했어요');
   expect(await readDraft(page)).not.toBeNull();
   expect(await readTasks(page)).toEqual([existing]);
-  await reloadAtStep(page, 4);
-  await expect(page.locator('#plan-done-title-text')).toHaveText(retryTitle);
-  await expect(page.locator('#plan-done-deadline')).toHaveText('마감일 없음');
-  await page.locator('#plan-save-button').click();
+  // A failed write also allows editing; neither editing nor reloading must append a card.
+  await page.locator('#plan-edit').click();
+  await expect(step(page, 1)).toBeVisible();
+  await expect(name).toHaveValue(retryTitle);
+  await page.locator('#plan-course').fill('독서 세미나');
+  await page.locator('#plan-next-details').click();
+  await expect(mode).toHaveValue('none');
+  await page.locator('#plan-next-options').click();
+  await confirm(page);
+  await expect(page.locator('#plan-save-message')).toContainText('저장하지 못했어요');
+  await reloadAtStep(page, 3);
+  await expect(page.locator('#plan-summary-title')).toHaveText(retryTitle);
+  await expect(page.locator('#plan-summary-course')).toHaveText('독서 세미나');
+  await expect(page.locator('#plan-summary-deadline')).toHaveText('마감일 없음');
+  expect(await readTasks(page)).toEqual([existing]);
+  await confirm(page);
   await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
   expect(await readDraft(page)).toBeNull();
   expect(await readTasks(page)).toHaveLength(2);
@@ -179,6 +202,16 @@ test('초안: 손상된 값이나 사용할 수 없는 임시 저장소가 있�
     await expect(status(page)).toContainText('빈 계획');
     expect(await readTasks(page)).toEqual([existing]);
   }
+
+  // A valid step-4 draft from the old two-button flow is not proof of a saved task.
+  await page.evaluate(key => sessionStorage.setItem(key, JSON.stringify({
+    version: 1, step: 4, title: '이전 버전의 계획', course: '독서', mode: 'none', deadline: ''
+  })), draftKey);
+  await reloadAtStep(page, 3);
+  await expect(page.locator('#plan-summary-title')).toHaveText('이전 버전의 계획');
+  await expect(page.locator('#plan-summary-course')).toHaveText('독서');
+  await expect(page.locator('#plan-summary-deadline')).toHaveText('마감일 없음');
+  expect(await readTasks(page)).toEqual([existing]);
 
   // Usable input from an inconsistent draft remains editable; a missing required date
   // must never be treated as a confirmed or saved plan.
@@ -202,7 +235,6 @@ test('초안: 손상된 값이나 사용할 수 없는 임시 저장소가 있�
   await page.locator('#plan-deadline-mode').selectOption('none');
   await page.locator('#plan-next-options').click();
   await confirm(page);
-  await page.locator('#plan-save-button').click();
   await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
   const tasks = await readTasks(page);
   expect(tasks).toHaveLength(2);

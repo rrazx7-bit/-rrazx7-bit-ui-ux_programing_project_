@@ -270,7 +270,12 @@ const planSummaryFields = [
 ];
 let currentPlanStep = 1;
 let planStarted = false;
-let confirmedPlan = null;
+const resultLabels = {
+  loading: ["저장 중", "계획을 저장하고 있어요"],
+  success: ["계획 완료", "내 과제에 저장했어요"],
+  error: ["저장 실패", "저장하지 못했어요"],
+  removed: ["목록에서 삭제", "현재 목록에서 지운 과제예요"]
+};
 let currentSavedTaskId = null;
 let planSubmitState = "idle";
 let lockedPlanControls = [];
@@ -286,9 +291,12 @@ function showPlanStep(step, saveDraft = true) {
   planSteps.forEach(function (element) {
     element.hidden = Number(element.dataset.step) !== step;
   });
-  const labels = ["1 / 3 · 과제 입력", "2 / 3 · 마감 선택", "3 / 3 · 내용 확인", "계획 완료"];
-  planProgress.textContent = labels[step - 1];
-  planFlow.classList.toggle("is-complete", step === 4);
+  const labels = ["1 / 3 · 과제 입력", "2 / 3 · 마감 선택", "3 / 3 · 내용 확인"];
+  if (step === 4) paintPlanResult();
+  else {
+    planProgress.textContent = labels[step - 1];
+    planFlow.classList.remove("is-complete");
+  }
   planSaveMessage.hidden = step !== 4;
   planFlow.scrollIntoView({ block: "start" });
   const focusTargets = [planTitle, planMode, document.querySelector("#plan-review-title"), document.querySelector("#plan-done-title")];
@@ -315,7 +323,7 @@ function clearPlanDraft(message) {
 function savePlanDraft() {
   if (!planStarted || currentSavedTaskId || planSubmitState === "loading") return;
   const draft = {
-    version: 1, step: currentPlanStep, title: planTitle.value, course: planCourse.value,
+    version: 1, step: Math.min(currentPlanStep, 3), title: planTitle.value, course: planCourse.value,
     mode: planMode.value, deadline: planMode.value === "date" ? planDate.value : ""
   };
   if (!draft.title && !draft.course && !draft.mode) {
@@ -358,16 +366,17 @@ function restorePlanDraft() {
       return;
     }
     let step = Number.isInteger(draft.step) && draft.step >= 1 && draft.step <= 4 ? draft.step : 1;
+    // 이전 버전의 확정 후 미저장 초안도 검토 화면으로 복구합니다. 읽기만으로 저장하지 않습니다.
+    if (step === 4) step = 3;
     if (titleProblem() || courseProblem()) step = 1;
     else if (step >= 3 && (modeProblem() || dateProblem())) step = 2;
     if (step >= 3) renderPlanSummary();
-    if (step === 4) confirmedPlan = collectPlan();
     currentPlanStep = step;
     planStarted = true;
     planStart.textContent = "계획 이어서 보기";
     hasStoredDraft = true;
     const next = ["1단계에서 과제 이름과 과목을 이어 작성하세요.", "2단계에서 마감 방식을 확인하세요.",
-      "3단계에서 계획 내용을 확인하세요.", "확정한 계획을 ‘내 과제에 추가’하면 목록에 저장돼요."];
+      "3단계에서 계획 내용을 확인하세요."];
     showDraftNotice("작성 내용을 불러왔어요. " + next[step - 1], true);
   } catch {
     clearPlanDraft("이전 임시 내용을 읽을 수 없어 빈 계획을 열었어요. 과제 이름부터 입력해 주세요.");
@@ -486,6 +495,14 @@ function startPlan() {
   showPlanStep(currentPlanStep, false);
 }
 
+function paintPlanResult() {
+  const [progress, title] = resultLabels[planSubmitState];
+  planProgress.textContent = progress;
+  document.querySelector("#plan-done-title").textContent = title;
+  document.querySelector(".plan-complete .completion-mark").hidden = planSubmitState !== "success";
+  planFlow.classList.toggle("is-complete", planSubmitState === "success");
+}
+
 function setPlanSubmitState(state, message) {
   if (state === "loading") {
     const controls = [...planForm.querySelectorAll("input, select, button"), planStart, draftDiscard,
@@ -495,22 +512,22 @@ function setPlanSubmitState(state, message) {
   } else {
     lockedPlanControls.forEach(([control, wasDisabled]) => { control.disabled = wasDisabled; });
     lockedPlanControls = [];
-    planSaveButton.disabled = state === "success";
-    planViewList.disabled = state !== "success";
-    planEdit.disabled = state === "success";
   }
   planSubmitState = state;
   planForm.setAttribute("aria-busy", String(state === "loading"));
   planSaveMessage.dataset.state = state;
   planSaveMessage.textContent = message;
-  planSaveButton.textContent = state === "loading" ? "저장 중…" :
-    state === "success" ? "목록에 추가됨" : state === "error" ? "다시 저장하기" : "내 과제에 추가";
+  planSaveButton.textContent = state === "loading" ? "저장 중…" : "다시 저장하기";
+  planSaveButton.hidden = state !== "error" && state !== "loading";
+  planSaveButton.disabled = state !== "error";
+  planViewList.hidden = planViewList.disabled = state !== "success";
+  planEdit.hidden = planEdit.disabled = state !== "error";
+  if (currentPlanStep === 4 && state !== "idle") paintPlanResult();
 }
 
 function resetPlanSubmission() {
-  confirmedPlan = null;
   currentSavedTaskId = null;
-  setPlanSubmitState("idle", "목록에 추가하면 이 브라우저에서 다시 열 수 있어요.");
+  setPlanSubmitState("idle", "");
 }
 
 function restartPlan() {
@@ -532,7 +549,7 @@ function restartPlan() {
 
 function handlePlanSubmit(event) {
   event.preventDefault();
-  if (planSubmitState === "loading" || (currentPlanStep === 4 && currentSavedTaskId)) return;
+  if (planSubmitState === "loading" || (currentPlanStep === 4 && planSubmitState !== "error")) return;
   if (!validatePlan(currentPlanStep !== 1)) return;
   if (currentPlanStep === 1) {
     planTitle.value = planTitle.value.trim();
@@ -545,16 +562,14 @@ function handlePlanSubmit(event) {
   } else if (currentPlanStep === 3) {
     renderPlanSummary();
     if (event.submitter === planConfirmSubmit && planDialog.open) {
-      confirmedPlan = collectPlan();
       planModal.close({ restore: false });
-      showPlanStep(4);
+      addPlanToList(collectPlan());
     } else if (!planDialog.open) {
       planModal.open(planFinish);
     }
-  } else if (currentPlanStep === 4) {
-    confirmedPlan = collectPlan();
+  } else if (currentPlanStep === 4 && event.submitter === planSaveButton) {
     renderPlanSummary();
-    addPlanToList();
+    addPlanToList(collectPlan());
   }
 }
 
@@ -613,6 +628,7 @@ const planSaveMessage = document.querySelector("#plan-save-message");
 let savedTasks = [];
 let currentFilter = "all";
 let storageWritable = true;
+let lastSavedPayload;
 let detailTaskId = null;
 const savedModal = createDialogController(savedDialog, {
   initialFocus: () => document.querySelector("#saved-close"),
@@ -643,10 +659,12 @@ function validSavedTask(task) {
     validDate && typeof task.completed === "boolean";
 }
 
-function loadSavedTasks() {
+function loadSavedTasks(onlyIfChanged = false) {
   try {
     const raw = localStorage.getItem(savedStorageKey);
+    if (onlyIfChanged && storageWritable && raw === lastSavedPayload) return;
     if (raw === null) {
+      lastSavedPayload = null;
       savedTasks = [];
       storageWritable = true;
       savedStorageMessage.hidden = true;
@@ -658,6 +676,7 @@ function loadSavedTasks() {
         !data.tasks.every(validSavedTask) || new Set(data.tasks.map(task => task.id)).size !== data.tasks.length) {
       throw new Error("Invalid saved task data");
     }
+    lastSavedPayload = raw;
     savedTasks = data.tasks;
     storageWritable = true;
     savedStorageMessage.hidden = true;
@@ -671,7 +690,9 @@ function loadSavedTasks() {
 function persistSavedTasks(tasks = savedTasks) {
   if (!storageWritable) return false;
   try {
-    localStorage.setItem(savedStorageKey, JSON.stringify({ version: 1, tasks }));
+    const raw = JSON.stringify({ version: 1, tasks });
+    localStorage.setItem(savedStorageKey, raw);
+    lastSavedPayload = raw;
     savedStorageMessage.hidden = true;
     savedStorageMessage.textContent = "";
     return true;
@@ -736,19 +757,22 @@ function renderSavedTasks() {
     currentFilter === "done" ? "완료한 과제가 없어요" : "진행 중인 과제가 없어요";
   document.querySelector("#saved-empty-help").textContent = hasTasks ?
     "다른 상태의 과제를 확인하려면 전체 과제 보기를 눌러 주세요." :
-    "계획을 확정한 뒤 ‘내 과제에 추가’를 눌러 첫 과제를 담아 보세요.";
+    "첫 과제의 이름과 마감을 정하고 계획을 확정해 보세요.";
   document.querySelector("#saved-first-plan").hidden = hasTasks;
   document.querySelector("#saved-show-all").hidden = !hasTasks;
 }
 
-async function addPlanToList() {
-  if (currentPlanStep !== 4 || !confirmedPlan || currentSavedTaskId || planSubmitState === "loading") return;
-  const plan = { ...confirmedPlan };
+async function addPlanToList(plan) {
+  if (currentSavedTaskId || planSubmitState === "loading") return;
+  // 저장이 끝나기 전 탭이 새로고침되더라도 3단계 요약에서 다시 확인할 수 있게 합니다.
+  savePlanDraft();
   setPlanSubmitState("loading", "과제 목록에 저장하고 있어요. 잠시 기다려 주세요.");
+  showPlanStep(4, false);
   // 저장 안내가 화면에 표시된 뒤 브라우저 저장 결과를 확인합니다.
   await new Promise(resolve => window.setTimeout(resolve, 400));
-  if (!storageWritable) loadSavedTasks();
-  const existing = savedTasks.find(task => task.title === plan.title &&
+  // 다른 탭의 변경을 확인한 뒤에만 중복 여부를 판단하고 새 항목을 추가합니다.
+  loadSavedTasks(true);
+  const existing = storageWritable && savedTasks.find(task => task.title === plan.title &&
     task.course === plan.course && task.deadline === plan.deadline);
   if (existing) {
     currentSavedTaskId = existing.id;
@@ -857,7 +881,7 @@ function deleteSavedTask() {
   const stored = persistSavedTasks();
   if (currentSavedTaskId === detailTaskId) {
     currentSavedTaskId = null;
-    setPlanSubmitState("idle", "목록에서 삭제했어요. 필요하면 이 계획을 다시 추가할 수 있어요.");
+    setPlanSubmitState("removed", "다른 과제를 등록하려면 새 계획을 시작해 주세요.");
   }
   renderSavedTasks();
   savedListMessage.textContent = "과제를 목록에서 삭제했어요." + (stored ? "" : " 이번 변경은 저장하지 못했어요.");

@@ -30,11 +30,10 @@ async function expectNoFormOverflow(page) {
   expect(overflowing).toEqual({ document: false, elements: [], text: [] });
 }
 
-async function confirmPlan(page) {
+async function openConfirm(page) {
   await page.locator('#plan-next-options').click();
   await page.locator('#plan-finish').click();
-  await page.locator('#plan-confirm-submit').click();
-  await expect(page.locator('.plan-step[data-step="4"]')).toBeVisible();
+  await expect(page.locator('#plan-confirm')).toBeVisible();
 }
 
 test('plan form: live validation, conditional data, final recheck and reset', async ({ page }, testInfo) => {
@@ -131,11 +130,12 @@ test('plan form: live validation, conditional data, final recheck and reset', as
   await date.fill('2030-11-21');
   await expectNoFormOverflow(page);
   await flow.screenshot({ path: testInfo.outputPath(`form-conditional-${width}.png`) });
-  await confirmPlan(page);
+  await openConfirm(page);
 
   // Final submit must recheck all fields, including a now-invalid value in a hidden earlier step.
   await title.evaluate(node => { node.value = 'ㄱ'; });
-  await save.press('Enter');
+  await page.locator('#plan-confirm-submit').press('Enter');
+  await expect(page.locator('#plan-confirm')).toBeHidden();
   await expect(page.locator('.plan-step[data-step="1"]')).toBeVisible();
   await expect(title).toBeFocused();
   await expect(titleError).toHaveText('과제 이름을 2자 이상 입력해 주세요.');
@@ -145,8 +145,8 @@ test('plan form: live validation, conditional data, final recheck and reset', as
   await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(0);
   await title.fill('발표 자료 정리');
   await title.press('Enter');
-  await confirmPlan(page);
-  await save.press('Enter');
+  await openConfirm(page);
+  await page.locator('#plan-confirm-submit').press('Enter');
   await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
   await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(1);
 
@@ -164,9 +164,8 @@ test('plan form: live validation, conditional data, final recheck and reset', as
   await expect(mode).not.toHaveAttribute('aria-expanded');
   await expect(date).toBeDisabled();
   await expect(form).toHaveAttribute('aria-busy', 'false');
-  await expect(save).toBeEnabled();
-  await expect(save).toHaveText('내 과제에 추가');
-  await expect(page.locator('#plan-save-message')).toHaveText('목록에 추가하면 이 브라우저에서 다시 열 수 있어요.');
+  await expect(save).toBeHidden();
+  await expect(page.locator('#plan-save-message')).toBeHidden();
   await expect(page.locator('#saved-task-list .saved-task-card')).toHaveCount(1);
   await expectNoFormOverflow(page);
   expect(errors).toEqual([]);
@@ -196,17 +195,19 @@ test('plan form: submitting locks duplicates and failed storage can retry unchan
   await page.locator('#plan-next-details').click();
   await page.locator('#plan-deadline-mode').selectOption('date');
   await page.locator('#plan-date').fill('2030-11-22');
-  await confirmPlan(page);
+  await openConfirm(page);
 
   const form = page.locator('#plan-form');
   const save = page.locator('#plan-save-button');
   const message = page.locator('#plan-save-message');
   const cards = page.locator('#saved-task-list .saved-task-card');
   await page.clock.pauseAt(new Date('2026-11-01T01:00:00Z'));
-  await save.press('Enter');
+  await page.locator('#plan-confirm-submit').press('Enter');
   await expect(form).toHaveAttribute('aria-busy', 'true');
   await expect(save).toBeDisabled();
   await expect(save).toHaveText('저장 중…');
+  await expect(page.locator('#plan-progress')).toHaveText('저장 중');
+  await expect(cards).toHaveCount(0);
   await expect(message).toContainText(/저장/);
   await expect(page.locator('#plan-restart')).toBeDisabled();
   await expect(page.locator('#draft-discard')).toBeDisabled();
@@ -224,6 +225,9 @@ test('plan form: submitting locks duplicates and failed storage can retry unchan
   await expect(page.locator('#draft-discard')).toBeEnabled();
   await expect(save).toBeEnabled();
   await expect(save).toHaveText('다시 저장하기');
+  await expect(save).toBeFocused();
+  await expect(page.locator('#plan-edit')).toBeEnabled();
+  await expect(page.locator('#plan-progress')).toHaveText('저장 실패');
   await expect(cards).toHaveCount(0);
   await expect(page.locator('#plan-view-list')).toBeDisabled();
   await expect(page.locator('#plan-title')).toHaveValue('브라우저 저장 다시 시도');
@@ -241,8 +245,9 @@ test('plan form: submitting locks duplicates and failed storage can retry unchan
   await page.clock.runFor(1000);
   await expect(form).toHaveAttribute('aria-busy', 'false');
   await expect(message).toHaveText('내 과제 목록에 추가했어요.');
-  await expect(save).toHaveText('목록에 추가됨');
-  await expect(save).toBeDisabled();
+  await expect(save).toBeHidden();
+  await expect(page.locator('#plan-progress')).toHaveText('계획 완료');
+  await expect(page.locator('#plan-view-list')).toBeFocused();
   await expect(page.locator('#plan-view-list')).toBeEnabled();
   await expect(page.locator('#plan-restart')).toBeEnabled();
   await expect(page.locator('#saved-new-plan')).toBeEnabled();

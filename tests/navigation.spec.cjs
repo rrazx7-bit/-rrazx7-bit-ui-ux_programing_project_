@@ -160,8 +160,8 @@ test('메뉴에서 계획을 작성하고 저장한 과제를 상태별로 찾�
   await page.locator('#plan-next-options').click();
   await page.locator('#plan-finish').click();
   await page.locator('#plan-confirm-submit').click();
-  await page.locator('#plan-save-button').click();
-  await expect(page.locator('#plan-save-message')).toHaveText('내 과제 목록에 추가했어요.');
+  await expect(page.locator('#plan-save-message')).toHaveAttribute('data-state', 'success');
+  await expect(cards.locator('.saved-task-title')).toHaveText([title]);
   await page.locator('#plan-view-list').click();
   await expectPosition('my-tasks');
   await expectFilter('all', [title]);

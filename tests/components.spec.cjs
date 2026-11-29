@@ -188,11 +188,13 @@ test('components: repeated cards update one task and both dialogs keep keyboard 
   await expect(page.locator('#saved-toggle-status')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
-  const detailClosed = dialog.evaluate(node => new Promise(resolve => {
-    node.addEventListener('close', () => resolve(), { once: true });
-  }));
+  // Finish registering before navigation can dispatch the close event.
+  await dialog.evaluate(node => {
+    node.dataset.closeObserved = 'false';
+    node.addEventListener('close', () => { node.dataset.closeObserved = 'true'; }, { once: true });
+  });
   await page.goBack();
-  await detailClosed;
+  await expect(dialog).toHaveAttribute('data-close-observed', 'true');
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/#steps$/);
   await expect(page.locator('#steps h2')).toBeFocused();
@@ -227,11 +229,12 @@ test('components: repeated cards update one task and both dialogs keep keyboard 
   await expect(confirm).toHaveClass(/ui-dialog/);
   await expect(confirm).toHaveAccessibleName('이 계획으로 시작할까요?');
   await expect(page.locator('#plan-confirm-cancel')).toBeFocused();
-  const planClosed = confirm.evaluate(node => new Promise(resolve => {
-    node.addEventListener('close', () => resolve(), { once: true });
-  }));
+  await confirm.evaluate(node => {
+    node.dataset.closeObserved = 'false';
+    node.addEventListener('close', () => { node.dataset.closeObserved = 'true'; }, { once: true });
+  });
   await page.goBack();
-  await planClosed;
+  await expect(confirm).toHaveAttribute('data-close-observed', 'true');
   await expect(confirm).toBeHidden();
   await expect(page).toHaveURL(/#my-tasks$/);
   await expect(page.locator('#saved-heading')).toBeFocused();

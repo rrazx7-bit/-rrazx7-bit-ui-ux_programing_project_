@@ -338,7 +338,7 @@ test('accessibility: keyboard plan, validation, dialogs, save, filtering and del
   await expect(active).toBeFocused();
   await page.keyboard.press('Space');
   await expect(active).toHaveAttribute('aria-pressed', 'true');
-  await tabTo(page, '#saved-task-list button');
+  await tabTo(page, '#saved-task-list button[data-action="open"]');
   await page.keyboard.press('Enter');
   const dialog = page.locator('#saved-task-dialog');
   const close = page.locator('#saved-close');

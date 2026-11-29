@@ -22,7 +22,7 @@ module.exports = defineConfig({
   projects: Object.entries(targets).flatMap(([target, baseURL]) =>
     [1100, 769, 768, 390, 600, 375].map(width => ({
       name: `${target}-${width}`,
-      ...([600, 375].includes(width) ? { testMatch: 'accessibility.spec.cjs' } : {}),
+      ...([600, 375].includes(width) ? { testMatch: ['accessibility.spec.cjs', 'components.spec.cjs'] } : {}),
       use: { baseURL, viewport: { width, height: 900 } }
     }))
   ),

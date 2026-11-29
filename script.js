@@ -1,3 +1,72 @@
+// 창마다 다른 업무는 콜백으로 받고, 열기·닫기·초점 규칙은 함께 사용합니다.
+const dialogControllers = new Map();
+
+function createDialogController(dialog, options = {}) {
+  let opener = null;
+  let restoreFocus = true;
+  const controller = {
+    open(trigger = document.activeElement) {
+      if (dialog.open) return;
+      opener = trigger;
+      restoreFocus = true;
+      dialog.showModal();
+      const target = options.initialFocus?.() || dialog.querySelector("[autofocus]");
+      target?.focus();
+    },
+    close({ restore = true } = {}) {
+      if (!dialog.open) return;
+      restoreFocus = restore;
+      dialog.close();
+    }
+  };
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (options.onCancel?.() === false) return;
+    controller.close();
+  });
+  dialog.addEventListener("close", () => {
+    const target = options.returnFocus ? options.returnFocus() : opener;
+    if (restoreFocus && target?.isConnected) target.focus();
+    options.onClose?.();
+    opener = null;
+  });
+  dialog.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const controls = [...dialog.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+      .filter(control => !control.disabled && control.tabIndex >= 0 && control.getClientRects().length);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (!first) { event.preventDefault(); return; }
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault(); first.focus();
+    }
+  });
+  dialogControllers.set(dialog, controller);
+  return controller;
+}
+
+// 항목을 더해도 같은 그룹의 이벤트와 상태 갱신 함수를 사용합니다.
+function initAccordion(root) {
+  const triggers = [...root.querySelectorAll("[data-accordion-trigger]")]
+    .filter(trigger => trigger.closest("[data-accordion]") === root);
+  function setExpanded(trigger, expanded) {
+    const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+    trigger.setAttribute("aria-expanded", String(expanded));
+    trigger.querySelector(".accordion-state").textContent = expanded ? "접기" : "펼치기";
+    panel.hidden = !expanded;
+  }
+  triggers.forEach(trigger => setExpanded(trigger, false));
+  root.addEventListener("click", event => {
+    const trigger = event.target.closest("[data-accordion-trigger]");
+    if (!triggers.includes(trigger)) return;
+    const opening = trigger.getAttribute("aria-expanded") !== "true";
+    triggers.forEach(item => setExpanded(item, item === trigger && opening));
+  });
+}
+document.querySelectorAll("[data-accordion]").forEach(initAccordion);
+
 const signupForm = document.querySelector("#signup-form");
 const emailInput = document.querySelector("#email");
 const signupButton = document.querySelector("#signup-button");
@@ -201,6 +270,10 @@ let confirmedPlan = null;
 let currentSavedTaskId = null;
 let planSubmitState = "idle";
 let lockedPlanControls = [];
+const planModal = createDialogController(planDialog, {
+  initialFocus: () => document.querySelector("#plan-confirm-cancel"),
+  returnFocus: () => currentPlanStep === 3 ? planFinish : null
+});
 
 function showPlanStep(step) {
   markDestination("plan-flow");
@@ -290,7 +363,7 @@ function validatePlan(includeOptions) {
   fields.forEach(([input, error, problem]) => setPlanError(input, error, problem));
   const firstError = fields.find(([, , problem]) => problem);
   if (!firstError) return true;
-  if (planDialog.open) planDialog.close();
+  if (planDialog.open) planModal.close({ restore: false });
   showPlanStep(firstError[3]);
   firstError[0].focus();
   return false;
@@ -387,10 +460,10 @@ function handlePlanSubmit(event) {
     renderPlanSummary();
     if (event.submitter === planConfirmSubmit && planDialog.open) {
       confirmedPlan = collectPlan();
-      planDialog.close();
+      planModal.close({ restore: false });
       showPlanStep(4);
     } else if (!planDialog.open) {
-      planDialog.showModal();
+      planModal.open(planFinish);
     }
   } else if (currentPlanStep === 4) {
     confirmedPlan = collectPlan();
@@ -426,22 +499,7 @@ planEdit.addEventListener("click", () => {
   resetPlanSubmission();
   showPlanStep(1);
 });
-document.querySelector("#plan-confirm-cancel").addEventListener("click", () => planDialog.close());
-planDialog.addEventListener("close", () => {
-  if (closedForNavigation.delete(planDialog)) return;
-  if (currentPlanStep === 3) planFinish.focus();
-});
-planDialog.addEventListener("keydown", event => {
-  if (event.key !== "Tab") return;
-  const firstButton = document.querySelector("#plan-confirm-cancel");
-  if (event.shiftKey && document.activeElement === firstButton) {
-    event.preventDefault();
-    planConfirmSubmit.focus();
-  } else if (!event.shiftKey && document.activeElement === planConfirmSubmit) {
-    event.preventDefault();
-    firstButton.focus();
-  }
-});
+document.querySelector("#plan-confirm-cancel").addEventListener("click", () => planModal.close());
 document.querySelector("#plan-restart").addEventListener("click", restartPlan);
 syncPlanDateField();
 updatePlanTitleFeedback();
@@ -467,6 +525,18 @@ let savedTasks = [];
 let currentFilter = "all";
 let storageWritable = true;
 let detailTaskId = null;
+const savedModal = createDialogController(savedDialog, {
+  initialFocus: () => document.querySelector("#saved-close"),
+  returnFocus: () => document.getElementById(`saved-open-${detailTaskId}`) ||
+    document.querySelector('#saved-filter [aria-pressed="true"]'),
+  onCancel() {
+    if (!savedDeleteConfirm.hidden) {
+      cancelSavedDelete();
+      return false;
+    }
+  },
+  onClose() { detailTaskId = null; }
+});
 
 function showStorageWarning(message) {
   savedStorageMessage.textContent = message;
@@ -529,6 +599,33 @@ function savedNode(tag, className, text) {
   return element;
 }
 
+// 목록은 필터와 개수를, 카드 함수는 과제 한 건의 구조와 행동을 맡습니다.
+function createSavedTaskCard(task) {
+  const card = savedNode("li", "saved-task-card", "");
+  card.dataset.taskId = task.id;
+  card.classList.toggle("is-complete", task.completed);
+  const status = savedNode("span", "saved-status", task.completed ? "완료" : "진행 중");
+  const title = savedNode("h3", "saved-task-title", task.title);
+  const course = savedNode("p", "saved-course", task.course || "과목 미지정");
+  const deadline = savedNode("p", "saved-deadline", task.deadline || "마감일 없음");
+  const actions = savedNode("div", "saved-task-actions", "");
+  const actionLabels = {
+    open: "다시 열기",
+    toggle: task.completed ? "진행 중으로 되돌리기" : "완료로 표시"
+  };
+  Object.entries(actionLabels).forEach(([action, label]) => {
+    const button = savedNode("button", "button button--secondary secondary-button", label);
+    button.type = "button";
+    button.id = `saved-${action}-${task.id}`;
+    button.dataset.action = action;
+    button.dataset.taskId = task.id;
+    button.setAttribute("aria-label", `${label}: ${task.title}`);
+    actions.append(button);
+  });
+  card.append(status, title, course, deadline, actions);
+  return card;
+}
+
 function renderSavedTasks() {
   savedFilterButtons.forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.filter === currentFilter));
@@ -539,23 +636,7 @@ function renderSavedTasks() {
     (currentFilter === "done" ? task.completed : !task.completed));
   visibleTasks.sort((a, b) => (a.deadline || "9999-99-99").localeCompare(b.deadline || "9999-99-99"));
   savedList.replaceChildren();
-  visibleTasks.forEach(function (task) {
-    const card = savedNode("li", "saved-task-card", "");
-    card.dataset.taskId = task.id;
-    card.classList.toggle("is-complete", task.completed);
-    const status = savedNode("span", "saved-status", task.completed ? "완료" : "진행 중");
-    const title = savedNode("h3", "saved-task-title", task.title);
-    const course = savedNode("p", "saved-course", task.course || "과목 미지정");
-    const deadline = savedNode("p", "saved-deadline", task.deadline || "마감일 없음");
-    const openButton = savedNode("button", "secondary-button", "다시 열기");
-    openButton.type = "button";
-    openButton.id = `saved-open-${task.id}`;
-    openButton.dataset.action = "open";
-    openButton.setAttribute("aria-label", `다시 열기: ${task.title}`);
-    openButton.addEventListener("click", () => openSavedTask(task.id));
-    card.append(status, title, course, deadline, openButton);
-    savedList.append(card);
-  });
+  visibleTasks.forEach(task => savedList.append(createSavedTaskCard(task)));
   const filterName = { all: "전체", active: "진행 중", done: "완료" }[currentFilter];
   const resultText = `${filterName} 과제 ${visibleTasks.length}개 표시`;
   const result = document.querySelector("#saved-result");
@@ -642,19 +723,37 @@ function openSavedTask(id) {
   savedDeleteConfirm.hidden = true;
   savedDetailActions.hidden = false;
   renderSavedDetail(task);
-  savedDialog.showModal();
-  document.querySelector("#saved-close").focus();
+  savedModal.open(document.getElementById(`saved-open-${id}`));
 }
 
-function toggleSavedStatus() {
-  const task = savedTasks.find(item => item.id === detailTaskId);
-  if (!task) return;
+function toggleTaskCompletion(id) {
+  const task = savedTasks.find(item => item.id === id);
+  if (!task) return null;
   task.completed = !task.completed;
   const stored = persistSavedTasks();
   renderSavedTasks();
-  renderSavedDetail(task);
-  savedDetailFeedback.textContent = (task.completed ? "완료로 표시했어요." : "진행 중으로 되돌렸어요.") +
+  if (savedDialog.open && detailTaskId === id) renderSavedDetail(task);
+  return { task, stored };
+}
+
+function taskCompletionMessage(task, stored) {
+  return (task.completed ? "완료로 표시했어요." : "진행 중으로 되돌렸어요.") +
     (stored ? "" : " 이번 변경은 저장하지 못했어요.");
+}
+
+function toggleSavedStatus() {
+  const result = toggleTaskCompletion(detailTaskId);
+  if (result) savedDetailFeedback.textContent = taskCompletionMessage(result.task, result.stored);
+}
+
+function toggleSavedCard(id) {
+  const result = toggleTaskCompletion(id);
+  if (!result) return;
+  savedListMessage.textContent = `${result.task.title} · ${taskCompletionMessage(result.task, result.stored)}`;
+  // 현재 필터에서 카드가 사라져도 키보드 탐색을 계속할 수 있습니다.
+  const target = document.getElementById(`saved-toggle-${id}`) ||
+    document.querySelector('#saved-filter [aria-pressed="true"]');
+  target.focus();
 }
 
 function cancelSavedDelete() {
@@ -672,9 +771,15 @@ function deleteSavedTask() {
   }
   renderSavedTasks();
   savedListMessage.textContent = "과제를 목록에서 삭제했어요." + (stored ? "" : " 이번 변경은 저장하지 못했어요.");
-  savedDialog.close();
+  savedModal.close();
 }
 
+savedList.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action][data-task-id]");
+  if (!button || !savedList.contains(button)) return;
+  if (button.dataset.action === "open") openSavedTask(button.dataset.taskId);
+  else if (button.dataset.action === "toggle") toggleSavedCard(button.dataset.taskId);
+});
 planViewList.addEventListener("click", viewSavedList);
 savedFilterButtons.forEach(button => {
   button.addEventListener("click", () => selectSavedFilter(button.dataset.filter));
@@ -686,7 +791,7 @@ document.querySelector("#saved-show-all").addEventListener("click", () => {
 document.querySelector("#saved-new-plan").addEventListener("click", newPlanFromList);
 document.querySelector("#saved-first-plan").addEventListener("click", newPlanFromList);
 savedToggleStatus.addEventListener("click", toggleSavedStatus);
-document.querySelector("#saved-close").addEventListener("click", () => savedDialog.close());
+document.querySelector("#saved-close").addEventListener("click", () => savedModal.close());
 document.querySelector("#saved-delete").addEventListener("click", () => {
   savedDetailActions.hidden = true;
   savedDeleteConfirm.hidden = false;
@@ -694,29 +799,6 @@ document.querySelector("#saved-delete").addEventListener("click", () => {
 });
 document.querySelector("#saved-delete-cancel").addEventListener("click", cancelSavedDelete);
 document.querySelector("#saved-delete-submit").addEventListener("click", deleteSavedTask);
-savedDialog.addEventListener("cancel", event => {
-  if (!savedDeleteConfirm.hidden) {
-    event.preventDefault();
-    cancelSavedDelete();
-  }
-});
-savedDialog.addEventListener("close", () => {
-  const returnButton = document.getElementById(`saved-open-${detailTaskId}`);
-  const selectedFilter = document.querySelector('#saved-filter [aria-pressed="true"]');
-  if (!closedForNavigation.delete(savedDialog)) (returnButton || selectedFilter).focus();
-  detailTaskId = null;
-});
-savedDialog.addEventListener("keydown", event => {
-  if (event.key !== "Tab") return;
-  const buttons = [...savedDialog.querySelectorAll("button:not([disabled])")].filter(button => button.getClientRects().length);
-  const first = buttons[0];
-  const last = buttons[buttons.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault(); last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault(); first.focus();
-  }
-});
 loadSavedTasks();
 renderSavedTasks();
 
@@ -726,7 +808,6 @@ const mainNav = document.querySelector("#main-nav");
 const menuToggle = document.querySelector("#menu-toggle");
 const mobileNavTools = document.querySelector("#mobile-nav-tools");
 const navLocation = document.querySelector("#nav-location");
-const closedForNavigation = new Set();
 const destinations = new Map([...mainNav.querySelectorAll("a")].map(link => {
   const id = link.hash.slice(1);
   return [id, { link, section: document.getElementById(id) }];
@@ -781,8 +862,7 @@ function visitSection(id) {
 function restoreDestination() {
   trackingScroll = false;
   for (const dialog of document.querySelectorAll("dialog[open]")) {
-    closedForNavigation.add(dialog);
-    dialog.close();
+    dialogControllers.get(dialog).close({ restore: false });
   }
   setMenuOpen(false);
   const id = location.hash.slice(1);

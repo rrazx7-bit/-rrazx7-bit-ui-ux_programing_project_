@@ -1,3 +1,28 @@
+/* 같은 역할의 색·크기·초점 규칙을 버튼, 탐색, 카드, 도움말에서 공유합니다. */
+:root {
+  --color-page: #f7f8f3;
+  --color-surface: #ffffff;
+  --color-surface-soft: #edf3e7;
+  --color-ink: #26382d;
+  --color-muted: #53624b;
+  --color-action: #28543c;
+  --color-action-hover: #193e29;
+  --color-action-active: #122f1e;
+  --color-on-action: #ffffff;
+  --color-secondary: #edf1e7;
+  --color-secondary-hover: #dce7d3;
+  --color-control-border: #667d5a;
+  --color-control-disabled: #526948;
+  --color-error: #863427;
+  --color-focus: #956223;
+  --control-min-height: 52px;
+  --control-compact-height: 44px;
+  --control-radius: 10px;
+  --control-gap: 12px;
+  --focus-width: 3px;
+  --focus-offset: 4px;
+}
+
 /* 기본 글꼴과 공통 색상 */
 * {
   box-sizing: border-box;
@@ -5,8 +30,8 @@
 
 body {
   margin: 0;
-  color: #26382d;
-  background-color: #f7f8f3;
+  color: var(--color-ink);
+  background-color: var(--color-page);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
   font-size: 16px;
   line-height: 1.75;
@@ -37,7 +62,7 @@ p {
 }
 
 a {
-  color: #28543c;
+  color: var(--color-action);
   text-underline-offset: 5px;
   transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
 }
@@ -48,8 +73,8 @@ a:hover {
 
 a:focus-visible, button:focus-visible, input:focus-visible,
 select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
-  outline: 3px solid #956223;
-  outline-offset: 4px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
 }
 
 /* 고정 메뉴 아래에서도 키보드 초점과 주변 내용을 함께 볼 수 있게 여유를 둡니다. */
@@ -73,14 +98,14 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   max-width: calc(100% - 48px);
   padding: 10px 16px;
   border-radius: 8px;
-  color: #ffffff;
+  color: var(--color-on-action);
   background-color: #244f37;
   transform: translateY(-180%);
 }
 
 .skip-link:focus {
   transform: translateY(0);
-  color: #ffffff;
+  color: var(--color-on-action);
 }
 
 /* 서비스 이름과 메뉴 */
@@ -150,12 +175,12 @@ html {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--control-gap);
 }
 
 .nav-location {
   margin: 0;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -167,7 +192,7 @@ html {
 
 #menu-toggle {
   width: auto;
-  min-height: 44px;
+  min-height: var(--control-compact-height);
   padding: 7px 16px;
 }
 
@@ -183,7 +208,7 @@ html {
 .site-nav a {
   display: block;
   padding: 8px 13px;
-  border: 1px solid #667d5a;
+  border: 1px solid var(--color-control-border);
   border-radius: 24px;
   font-size: 14px;
   font-weight: 600;
@@ -191,21 +216,21 @@ html {
 }
 
 .site-nav a:hover {
-  border-color: #667d5a;
-  background-color: #dce7d3;
+  border-color: var(--color-control-border);
+  background-color: var(--color-secondary-hover);
 }
 
 .site-nav a.is-current {
-  border-color: #28543c;
-  color: #ffffff;
-  background-color: #28543c;
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+  background-color: var(--color-action);
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .site-nav a.is-current:hover {
-  background-color: #193e29;
+  background-color: var(--color-action-hover);
 }
 
 /* 소개의 글과 이미지를 나란히 배치 */
@@ -250,7 +275,7 @@ section {
   padding: 20px;
   border: 1px solid #d6dfcd;
   border-radius: 20px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .service-preview img {
@@ -286,7 +311,7 @@ figcaption {
   padding: 28px;
   border: 1px solid #d7dfd0;
   border-radius: 16px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .card-number {
@@ -316,7 +341,7 @@ figcaption {
   min-width: 0;
   padding: 24px;
   border-radius: 16px;
-  background-color: #edf1e7;
+  background-color: var(--color-secondary);
 }
 
 .step-number {
@@ -360,7 +385,7 @@ figcaption {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px;
+  gap: var(--control-gap);
   max-width: 720px;
   margin-top: 24px;
 }
@@ -378,18 +403,18 @@ label {
   font-weight: 700;
 }
 
-input, button {
-  min-height: 52px;
-  border-radius: 10px;
+input, button, .button {
+  min-height: var(--control-min-height);
+  border-radius: var(--control-radius);
   font: inherit;
 }
 
 input {
   width: 100%;
   padding: 12px 16px;
-  border: 1px solid #667d5a;
-  color: #26382d;
-  background-color: #ffffff;
+  border: 1px solid var(--color-control-border);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -399,34 +424,34 @@ input::placeholder {
 
 input:focus {
   border-color: #365f3d;
-  outline: 3px solid #956223;
-  outline-offset: 4px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
   box-shadow: 0 0 0 1px #365f3d;
 }
 
-button {
+button, .button {
   padding: 12px 24px;
-  border: 1px solid #28543c;
-  color: #ffffff;
-  background-color: #28543c;
+  border: 1px solid var(--color-action);
+  color: var(--color-on-action);
+  background-color: var(--color-action);
   font-weight: 700;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
-button:hover {
-  border-color: #193e29;
-  background-color: #193e29;
+button:hover, .button:hover {
+  border-color: var(--color-action-hover);
+  background-color: var(--color-action-hover);
 }
 
-button:active {
+button:active, .button:active {
   transform: translateY(2px);
-  background-color: #122f1e;
+  background-color: var(--color-action-active);
 }
 
-button:disabled {
-  border-color: #526948;
-  background-color: #526948;
+button:disabled, .button:disabled {
+  border-color: var(--color-control-disabled);
+  background-color: var(--color-control-disabled);
   cursor: default;
   transform: none;
 }
@@ -441,8 +466,8 @@ input[aria-invalid="true"] {
   margin-bottom: 0;
   padding: 12px 14px;
   border: 1px solid #c9d7bc;
-  border-radius: 10px;
-  color: #53624b;
+  border-radius: var(--control-radius);
+  color: var(--color-muted);
   background-color: #f6f8f2;
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -450,7 +475,7 @@ input[aria-invalid="true"] {
 
 .form-feedback.is-error {
   border-color: #ddb4a6;
-  color: #863427;
+  color: var(--color-error);
   background-color: #fff0ed;
 }
 
@@ -464,23 +489,23 @@ input[aria-invalid="true"] {
   max-width: 720px;
   margin-top: 16px;
   margin-bottom: 0;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
 /* 과제를 입력하고 상태를 바꿔 보는 미리보기 */
 .feature-tabs {
   display: flex;
-  gap: 12px;
+  gap: var(--control-gap);
   margin-top: 24px;
   margin-bottom: 16px;
 }
 
 .feature-tab {
   flex: 1;
-  border-color: #667d5a;
+  border-color: var(--color-control-border);
   color: #36532c;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .feature-tab:hover {
@@ -489,9 +514,9 @@ input[aria-invalid="true"] {
 }
 
 .feature-tab.is-active {
-  border-color: #28543c;
-  color: #ffffff;
-  background-color: #28543c;
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+  background-color: var(--color-action);
   box-shadow: inset 0 -4px 0 #a8c694;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -501,7 +526,7 @@ input[aria-invalid="true"] {
   padding: 32px;
   border: 1px solid #d1dccb;
   border-radius: 16px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .feature-panel[hidden] {
@@ -509,8 +534,8 @@ input[aria-invalid="true"] {
 }
 
 .feature-panel:focus-visible {
-  outline: 3px solid #956223;
-  outline-offset: 4px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
 }
 
 .tryout-grid {
@@ -532,18 +557,18 @@ input[aria-invalid="true"] {
   text-align: right;
 }
 
-.secondary-button {
-  border-color: #667d5a;
-  color: #28543c;
-  background-color: #edf1e7;
+.secondary-button, .button--secondary {
+  border-color: var(--color-control-border);
+  color: var(--color-action);
+  background-color: var(--color-secondary);
 }
 
-.secondary-button:hover {
-  color: #193e29;
-  background-color: #dce7d3;
+.secondary-button:hover, .button--secondary:hover {
+  color: var(--color-action-hover);
+  background-color: var(--color-secondary-hover);
 }
 
-.secondary-button:disabled {
+.secondary-button:disabled, .button--secondary:disabled {
   border-color: #d1dccb;
   color: #667060;
   background-color: #f1f3ee;
@@ -554,7 +579,7 @@ input[aria-invalid="true"] {
   padding: 24px;
   border: 1px dashed #b7c8ac;
   border-radius: 12px;
-  background-color: #f7f8f3;
+  background-color: var(--color-page);
 }
 
 .task-preview.has-title {
@@ -584,7 +609,7 @@ input[aria-invalid="true"] {
 
 .deadline-list {
   display: grid;
-  gap: 12px;
+  gap: var(--control-gap);
   margin: 24px 0 0;
   padding: 0;
   list-style: none;
@@ -608,7 +633,7 @@ input[aria-invalid="true"] {
   padding: 4px 8px;
   border-radius: 6px;
   color: #36532c;
-  background-color: #edf1e7;
+  background-color: var(--color-secondary);
   font-size: 13px;
   font-weight: 700;
   text-align: center;
@@ -630,14 +655,14 @@ input[aria-invalid="true"] {
 }
 
 .completion-preview.is-complete .task-title {
-  color: #53624b;
+  color: var(--color-muted);
   text-decoration: line-through;
 }
 
 .completion-control {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--control-gap);
   min-height: 48px;
   margin-top: 20px;
   margin-bottom: 12px;
@@ -651,11 +676,11 @@ input[aria-invalid="true"] {
   min-height: 22px;
   margin: 0;
   padding: 0;
-  accent-color: #28543c;
+  accent-color: var(--color-action);
 }
 
 .completion-message {
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 14px;
 }
 
@@ -682,7 +707,7 @@ input[aria-invalid="true"] {
   padding: 32px;
   border: 1px solid #c9d7bc;
   border-radius: 20px;
-  background-color: #edf3e7;
+  background-color: var(--color-surface-soft);
 }
 
 .plan-flow[hidden], .plan-step[hidden], #plan-date-field[hidden] {
@@ -705,7 +730,7 @@ input[aria-invalid="true"] {
 }
 
 .plan-note, .field-help {
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -717,7 +742,7 @@ input[aria-invalid="true"] {
   padding: 28px;
   border: 1px solid #d7dfd0;
   border-radius: 14px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .plan-field {
@@ -727,7 +752,7 @@ input[aria-invalid="true"] {
 
 .field-requirement {
   margin-left: 6px;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 12px;
   font-weight: 400;
 }
@@ -735,12 +760,12 @@ input[aria-invalid="true"] {
 .plan-field select {
   width: 100%;
   min-width: 0;
-  min-height: 52px;
+  min-height: var(--control-min-height);
   padding: 12px 16px;
-  border: 1px solid #667d5a;
-  border-radius: 10px;
-  color: #26382d;
-  background-color: #ffffff;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--control-radius);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
   font: inherit;
 }
 
@@ -751,8 +776,8 @@ input[aria-invalid="true"] {
 
 .plan-field select:focus-visible,
 .plan-step h3:focus-visible {
-  outline: 3px solid #956223;
-  outline-offset: 4px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
 }
 
 .plan-field .has-error {
@@ -768,7 +793,7 @@ input[aria-invalid="true"] {
 .field-error {
   margin-top: 8px;
   margin-bottom: 0;
-  color: #863427;
+  color: var(--color-error);
   font-size: 14px;
 }
 
@@ -791,14 +816,14 @@ input[aria-invalid="true"] {
 .field-meta .character-count {
   flex: 0 0 auto;
   margin: 8px 0 0;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 13px;
   white-space: nowrap;
 }
 
 .field-feedback {
   margin: 8px 0 0;
-  color: #28543c;
+  color: var(--color-action);
   font-size: 14px;
 }
 
@@ -812,7 +837,7 @@ input[aria-invalid="true"] {
 }
 
 #plan-title-field.is-valid input {
-  border-color: #28543c;
+  border-color: var(--color-action);
   background-color: #f6faf2;
 }
 
@@ -824,9 +849,9 @@ input[aria-invalid="true"] {
   margin: 20px 0 0;
   padding: 14px 16px;
   border: 1px solid #c9d7bc;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   color: #3c5333;
-  background-color: #edf3e7;
+  background-color: var(--color-surface-soft);
   font-size: 14px;
 }
 
@@ -836,7 +861,7 @@ input[aria-invalid="true"] {
 
 .submit-message[data-state="error"] {
   border-color: #ddb4a6;
-  color: #863427;
+  color: var(--color-error);
   background-color: #fff7f3;
 }
 
@@ -847,7 +872,7 @@ input[aria-invalid="true"] {
 .plan-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--control-gap);
   margin-top: 28px;
 }
 
@@ -865,7 +890,7 @@ input[aria-invalid="true"] {
 }
 
 .plan-summary dt {
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 14px;
 }
 
@@ -886,14 +911,14 @@ input[aria-invalid="true"] {
   height: 40px;
   margin-bottom: 16px;
   border-radius: 50%;
-  color: #ffffff;
-  background-color: #28543c;
+  color: var(--color-on-action);
+  background-color: var(--color-action);
   font-size: 24px;
   line-height: 40px;
   text-align: center;
 }
 
-.plan-dialog {
+.plan-dialog, .ui-dialog {
   width: calc(100% - 32px);
   max-width: 520px;
   max-height: calc(100% - 32px);
@@ -901,15 +926,89 @@ input[aria-invalid="true"] {
   overflow-y: auto;
   border: 1px solid #a8b99b;
   border-radius: 16px;
-  color: #26382d;
-  background-color: #ffffff;
+  color: var(--color-ink);
+  background-color: var(--color-surface);
 }
 
-.plan-dialog::backdrop {
+.plan-dialog::backdrop, .ui-dialog::backdrop {
   background-color: #162b20aa;
 }
 
-.plan-dialog p {
+.plan-dialog p, .ui-dialog p {
+  margin-bottom: 0;
+}
+
+/* 같은 구조의 도움말 항목을 한 가지 열림 규칙으로 사용합니다. */
+.help-accordion {
+  margin-top: 36px;
+  max-width: 800px;
+}
+
+.help-accordion > h3 {
+  margin-bottom: 16px;
+}
+
+.accordion-item + .accordion-item {
+  margin-top: var(--control-gap);
+}
+
+.accordion-heading {
+  margin: 0;
+  font: inherit;
+}
+
+.accordion-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--control-gap);
+  width: 100%;
+  padding: 16px 20px;
+  border-color: var(--color-control-border);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+  text-align: left;
+}
+
+.accordion-trigger > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.accordion-trigger:hover {
+  border-color: var(--color-action);
+  background-color: var(--color-secondary);
+}
+
+.accordion-trigger[aria-expanded="true"] {
+  border-color: var(--color-action);
+  color: var(--color-action);
+  background-color: var(--color-surface-soft);
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.accordion-state {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.accordion-panel {
+  padding: 20px;
+  border: 1px solid var(--color-control-border);
+  border-top: 0;
+  border-radius: 0 0 var(--control-radius) var(--control-radius);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+}
+
+.accordion-panel[hidden] {
+  display: none;
+}
+
+.accordion-panel p:last-child {
   margin-bottom: 0;
 }
 
@@ -932,13 +1031,13 @@ input[aria-invalid="true"] {
 
 .saved-count {
   margin-bottom: 0;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 14px;
 }
 
 #saved-heading:focus-visible {
-  outline: 3px solid #956223;
-  outline-offset: 4px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
 }
 
 .saved-toolbar {
@@ -951,7 +1050,7 @@ input[aria-invalid="true"] {
   padding: 20px;
   border: 1px solid #d7dfd0;
   border-radius: 14px;
-  background-color: #edf3e7;
+  background-color: var(--color-surface-soft);
 }
 
 .saved-filter-field {
@@ -977,12 +1076,12 @@ input[aria-invalid="true"] {
   justify-content: center;
   gap: 7px;
   width: auto;
-  min-height: 44px;
+  min-height: var(--control-compact-height);
   padding: 8px 14px;
-  border: 1px solid #667d5a;
+  border: 1px solid var(--color-control-border);
   border-radius: 24px;
-  color: #26382d;
-  background-color: #ffffff;
+  color: var(--color-ink);
+  background-color: var(--color-surface);
   font-size: 14px;
 }
 
@@ -997,13 +1096,13 @@ input[aria-invalid="true"] {
 }
 
 #saved-filter button:hover {
-  border-color: #28543c;
+  border-color: var(--color-action);
 }
 
 #saved-filter button[aria-pressed="true"] {
-  border-color: #28543c;
-  color: #fff;
-  background-color: #28543c;
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+  background-color: var(--color-action);
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1014,13 +1113,13 @@ input[aria-invalid="true"] {
 }
 
 #saved-filter button:focus-visible {
-  outline: 3px solid #956223;
-  outline-offset: 4px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
 }
 
 #saved-result {
   margin-bottom: 12px;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 14px;
 }
 
@@ -1050,12 +1149,12 @@ input[aria-invalid="true"] {
   padding: 24px;
   border: 1px solid #b7c8ac;
   border-radius: 16px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .saved-task-card.is-complete {
   border-color: #d1dccb;
-  background-color: #edf3e7;
+  background-color: var(--color-surface-soft);
 }
 
 .saved-status {
@@ -1070,8 +1169,8 @@ input[aria-invalid="true"] {
 }
 
 .saved-task-card.is-complete .saved-status {
-  color: #ffffff;
-  background-color: #28543c;
+  color: var(--color-on-action);
+  background-color: var(--color-action);
 }
 
 .saved-task-title, #saved-detail-title {
@@ -1082,7 +1181,7 @@ input[aria-invalid="true"] {
 .saved-course {
   max-width: 100%;
   margin-bottom: 4px;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
@@ -1094,8 +1193,19 @@ input[aria-invalid="true"] {
   font-weight: 700;
 }
 
-.saved-task-card button {
+.saved-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--control-gap);
+  width: 100%;
   margin-top: auto;
+}
+
+.saved-task-actions .button {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding-inline: 16px;
 }
 
 .saved-empty {
@@ -1103,12 +1213,12 @@ input[aria-invalid="true"] {
   padding: 36px 24px;
   border: 1px dashed #b7c8ac;
   border-radius: 16px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   text-align: center;
 }
 
 .saved-empty p {
-  color: #53624b;
+  color: var(--color-muted);
 }
 
 .saved-dialog {
@@ -1132,19 +1242,19 @@ input[aria-invalid="true"] {
 }
 
 .delete-question {
-  color: #863427;
+  color: var(--color-error);
   font-weight: 700;
 }
 
 .saved-delete-confirm p + p {
   margin-top: 8px;
-  color: #53624b;
+  color: var(--color-muted);
   font-size: 14px;
 }
 
 .danger-button {
-  border-color: #863427;
-  background-color: #863427;
+  border-color: var(--color-error);
+  background-color: var(--color-error);
 }
 
 .danger-button:hover {
@@ -1156,8 +1266,8 @@ input[aria-invalid="true"] {
   padding: 16px;
   margin-top: 16px;
   border: 1px solid #ddb4a6;
-  border-radius: 10px;
-  color: #863427;
+  border-radius: var(--control-radius);
+  color: var(--color-error);
   background-color: #fff0ed;
   font-size: 14px;
 }
@@ -1183,12 +1293,12 @@ input[aria-invalid="true"] {
 
 .footer-brand {
   margin-right: auto;
-  color: #28543c;
+  color: var(--color-action);
   font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  a, input, button {
+  a, input, button, .button {
     transition: none;
   }
 }
@@ -1310,7 +1420,7 @@ input[aria-invalid="true"] {
     padding: 24px 16px;
   }
 
-  .plan-step, .plan-dialog {
+  .plan-step, .plan-dialog, .ui-dialog {
     padding: 20px 16px;
   }
 
@@ -1332,6 +1442,23 @@ input[aria-invalid="true"] {
     grid-template-columns: 1fr;
   }
 
+  .saved-task-actions {
+    flex-direction: column;
+  }
+
+  .saved-task-actions .button {
+    flex: none;
+    width: 100%;
+  }
+
+  .accordion-trigger {
+    padding: 16px;
+  }
+
+  .accordion-panel {
+    padding: 16px;
+  }
+
   .saved-dialog .plan-actions button {
     flex: none;
   }
@@ -1341,7 +1468,7 @@ input[aria-invalid="true"] {
   }
 
   .deadline-list li {
-    gap: 12px;
+    gap: var(--control-gap);
     padding: 12px;
   }
 
@@ -1372,14 +1499,14 @@ input[aria-invalid="true"] {
     width: 100%;
   }
 
-  input, button {
+  input, button, .button {
     width: 100%;
   }
 
   .footer-inner {
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: var(--control-gap);
   }
 
   .footer-brand {

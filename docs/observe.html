@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <title>진행자용 관찰 기록지 · 모아봄</title>
+  <style>
+    :root { color-scheme: light; --ink:#23342b; --muted:#465c4f; --line:#84988b; --soft:#eef4ef; --green:#24513a; }
+    * { box-sizing:border-box }
+    body { margin:0; background:#f5f7f4; color:var(--ink); font:1rem/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
+    main { width:min(100% - 2rem,48rem); margin:2.5rem auto 4rem }
+    h1, h2, h3, p { margin:0 0 .55rem }
+    h1 { font-size:clamp(1.6rem,5vw,2.2rem) } h2 { font-size:1.25rem } h3 { font-size:1.05rem }
+    section { margin:1rem 0; padding:clamp(1rem,3vw,1.5rem); border:1px solid #c5d1c8; border-radius:.8rem; background:white }
+    label { display:block; font-weight:650; margin-top:.75rem }
+    input,select,textarea,button { font:inherit; color:inherit; border:1px solid var(--line); border-radius:.4rem; min-height:2.75rem }
+    input,select,textarea { width:100%; padding:.45rem .6rem; background:#fff }
+    textarea { display:block; resize:vertical }
+    button { padding:.42rem .9rem; color:var(--green); background:#fff; font-weight:650; cursor:pointer }
+    button.primary { background:var(--green); border-color:var(--green); color:white }
+    button:disabled { color:#5c665f; background:#f1f3f0; border-color:#b2b9b4; cursor:default }
+    :focus-visible { outline:3px solid #99500a; outline-offset:3px }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:0 1rem }
+    .actions { display:flex; flex-wrap:wrap; gap:.6rem; margin:.8rem 0 }
+    .hint { color:var(--muted); font-size:.94rem }
+    .prompt, .event { padding:.9rem 1rem; margin-top:1rem; background:var(--soft); border-radius:.5rem }
+    .event { border-left:4px solid var(--green) }
+    .status { margin-top:.5rem; font-weight:650 }
+    details { margin:.6rem 0 } summary { cursor:pointer }
+    [hidden] { display:none !important }
+    @media (max-width:30rem) { main { margin-top:1rem } .actions button { flex:1 1 100% } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="hint">모아봄 / 진행자용 도구</p>
+    <h1>사용자 관찰 기록지</h1>
+    <p>한 사람의 한 과업을 한 장에 적습니다. 이 페이지는 기록을 전송하거나 자동 저장하지 않습니다. 새로고침하거나 창을 닫기 전에 텍스트로 보관하세요.</p>
+    <details><summary>시작 전 읽어 줄 말</summary>
+      <p>모아봄에서 화면과 문구가 이해하기 쉬운지 보려고 해요. 평소처럼 사용하면서 지금 하려는 일이나 예상하는 결과를 편하게 말해 주세요. 막히거나 그만하고 싶으면 언제든 말씀해 주세요. 이름 대신 참여자 번호로 기록할게요.</p>
+    </details>
+    <p class="hint">참여 및 익명 기록 공개 의사를 먼저 확인하세요. 이름·학번·연락처는 적지 않습니다. 사진은 촬영과 공개에 각각 동의한 경우에만 별도로 다룹니다.</p>
+  </header>
+  <form id="sheet" autocomplete="off">
+    <section aria-labelledby="prepare">
+      <h2 id="prepare">1. 과업 준비</h2>
+      <div class="grid">
+        <div><label for="participant">참여자 코드</label><input id="participant" value="P01" maxlength="8" aria-describedby="code-help"><small id="code-help" class="hint">P와 숫자 두 자리 이상. 실명은 쓰지 않습니다.</small></div>
+        <div><label for="round">회차</label><select id="round"><option value="1">1차 · 후속 수정 전</option><option value="2">2차 · 후속 수정 후</option></select></div>
+        <div><label for="task">과업</label><select id="task"><option value="T1">T1 · 이어서 저장</option><option value="T2">T2 · 초안만 버리기</option></select></div>
+        <div><label for="version">참여자가 사용한 버전(커밋)</label><input id="version"></div>
+        <div><label for="experience">유사 서비스·모아봄 사용 경험</label><input id="experience"></div>
+        <div><label for="device">참여자 기기·브라우저·화면 너비(px)</label><input id="device"></div>
+      </div>
+      <div class="prompt" aria-live="polite"><h3>참여자에게 읽어 줄 문장</h3><p id="prompt"></p></div>
+      <details><summary>진행자만 확인: 시작 상태와 완료 기준</summary><p id="setup"></p><p id="goal"></p></details>
+      <label for="actual-start">실제 시작 화면·입력값</label><input id="actual-start" aria-describedby="actual-help"><small id="actual-help" class="hint">화면을 직접 확인해 적으세요. 계획과 달랐다면 차이도 남깁니다.</small>
+    </section>
+    <section aria-labelledby="watch">
+      <h2 id="watch">2. 행동 관찰</h2>
+      <p class="hint">과업을 읽은 뒤 시작합니다. 5분이 지나거나 참여자가 마치거나 그만두면 종료합니다. 중립적으로 “지금 무엇을 찾고 있나요?”라고 물을 수 있습니다. 방법을 알려 줬다면 도움으로 기록하세요.</p>
+      <div class="actions"><button type="button" id="start" class="primary">과업 시작</button><button type="button" id="stop" disabled>과업 종료</button></div>
+      <p id="clock" role="status">시작 전</p>
+      <div id="events"></div>
+      <button type="button" id="add-event" disabled>관찰 행 추가</button>
+      <div class="grid">
+        <div><label for="outcome">과업 결과</label><select id="outcome"><option value="">선택 전</option><option>독립 완료</option><option>도움 후 완료</option><option>미완료(시간 만료)</option><option>중단(참여자 의사)</option></select></div>
+        <div><label for="reentry">재입력 횟수</label><input type="number" id="reentry" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="asked">도움 요청 횟수</label><input type="number" id="asked" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="given">도움 제공 횟수</label><input type="number" id="given" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <p class="hint">관찰하고도 해당 행동이 없을 때만 0을 적습니다. 모르면 비워 두세요.</p>
+    </section>
+    <section aria-labelledby="interview">
+      <h2 id="interview">3. 과업 직후 묻기</h2>
+      <p class="hint">참여자가 말한 답을 그대로 적습니다. 응답이 없거나 질문이 해당하지 않으면 그 사실을 남기세요.</p>
+      <label for="ease">방금 부탁드린 일은 얼마나 쉬웠나요?</label><select id="ease"><option value="">응답 전</option><option>1 매우 어려웠다</option><option>2 어려웠다</option><option>3 보통이었다</option><option>4 쉬웠다</option><option>5 매우 쉬웠다</option></select>
+      <label for="ease-why">쉬움 점수를 고른 이유</label><input id="ease-why">
+      <label for="clarity">작성하던 내용이 어떤 상태인지 얼마나 명확했나요?</label><select id="clarity"><option value="">응답 전</option><option>1 전혀 명확하지 않았다</option><option>2 명확하지 않았다</option><option>3 보통이었다</option><option>4 명확했다</option><option>5 매우 명확했다</option></select>
+      <label for="clarity-why">명확성 점수를 고른 이유</label><input id="clarity-why">
+      <label for="q1">새로고침 뒤 작성하던 내용이 어떻게 됐다고 생각했나요?</label><textarea rows="2" id="q1"></textarea>
+      <label for="q2">어떤 화면이나 문구를 보고 그렇게 판단했나요? 언제 알아차렸나요?</label><textarea rows="2" id="q2"></textarea>
+      <label for="q3">멈추거나 화면을 다시 봤을 때 무엇을 찾고 있었나요?</label><textarea rows="2" id="q3"></textarea>
+      <label for="q4">처음부터 다시 작성하면 무엇이 지워지고 무엇이 남을 것 같았나요?</label><textarea rows="2" id="q4"></textarea>
+    </section>
+    <section aria-labelledby="export">
+      <h2 id="export">4. 이번 기록 보관</h2>
+      <p>파일로 받거나 복사한 내용을 안전한 문서에 붙여 넣으세요. 내보낸 뒤에도 내용을 바꾸면 다시 보관해야 합니다. 다음 과업은 빈 기록에서 시작합니다.</p>
+      <div class="actions"><button type="button" id="download" class="primary">텍스트 파일 받기</button><button type="button" id="copy">기록 복사</button><button type="button" id="next" disabled>다음 기록 시작</button></div>
+      <p role="status" id="status" class="status"></p>
+    </section>
+  </form>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const form = $('sheet');
+  const tasks = {
+    T1: {
+      prompt:'수업 과제를 적다가 화면이 새로고침됐어요. 작성하던 ‘도서관 자료 조사’를 마저 정리해서 나중에 다시 볼 수 있게 남겨 주세요.',
+      setup:'테스트 전용 목록이 비어 있는지 확인합니다. 도서관 자료 조사 / 정보활용 / 2030-12-10으로 작성한 3단계를 같은 탭에서 새로고침합니다.',
+      goal:'완료 기준: 목록에서 제목·과목·날짜가 맞는 과제 한 건을 다시 열 수 있습니다.'
+    },
+    T2: {
+      prompt:'아직 작성 중인 ‘연습용 메모’는 쓰지 않기로 했어요. 새로고침해도 다음 계획을 빈 상태에서 시작할 수 있게 해 주세요. 이전에 등록한 ‘읽을 글 정리’는 남겨 주세요.',
+      setup:'테스트 전용 목록에는 읽을 글 정리 한 건만 둡니다. 연습용 메모 / 과목 미입력 / 마감일 없음으로 작성한 3단계를 같은 탭에서 새로고침합니다.',
+      goal:'완료 기준: 새로고침 뒤 빈 1단계이고, 목록에는 읽을 글 정리만 남습니다.'
+    }
+  };
+  let from = null, to = null, count = 0, dirty = false;
+  const pad = n => String(n).padStart(2,'0');
+  function stamp(d) {
+    if (!d) return '미기록';
+    const offset = -d.getTimezoneOffset();
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+' (UTC'+(offset>=0?'+':'-')+pad(Math.floor(Math.abs(offset)/60))+':'+pad(Math.abs(offset)%60)+')';
+  }
+  function elapsed(d) {
+    if (!from || !d) return '미기록';
+    const secs = Math.floor(Math.max(0,d.getTime()-from.getTime())/1000);
+    return pad(Math.floor(secs/60))+':'+pad(secs%60);
+  }
+  function refreshPrompt() {
+    const task=tasks[$('task').value];
+    for (const id of ['prompt','setup','goal']) $(id).textContent=task[id];
+  }
+  function changed() { dirty=true; $('next').disabled=true; $('status').textContent=''; }
+  form.addEventListener('submit',e=>e.preventDefault());
+  form.addEventListener('input',changed);
+  form.addEventListener('change',changed);
+  $('task').addEventListener('change',refreshPrompt);
+  function validCode() {
+    const field=$('participant');
+    const ok=/^P\d{2,7}$/.test(field.value.trim());
+    field.setCustomValidity(ok?'':'이름 대신 P와 숫자 두 자리 이상을 입력해 주세요.');
+    if(!ok) { field.reportValidity(); field.focus(); }
+    return ok;
+  }
+  $('participant').addEventListener('input',()=>$('participant').setCustomValidity(''));
+  $('start').addEventListener('click',()=>{
+    if (from || !validCode()) return;
+    from=new Date(); changed();
+    for (const id of ['participant','round','task','start']) $(id).disabled=true;
+    $('stop').disabled=false; $('add-event').disabled=false;
+    $('clock').textContent='시작 '+stamp(from); $('add-event').focus();
+  });
+  $('stop').addEventListener('click',()=>{
+    if(!from||to) return;
+    to=new Date(); changed(); $('stop').disabled=true;
+    $('clock').textContent='시작 '+stamp(from)+' / 종료 '+stamp(to)+' / 소요 '+elapsed(to);
+    $('outcome').focus();
+  });
+  function labeledField(row, n, key, title, value='') {
+    const id='evt-'+n+'-'+key;
+    const label=document.createElement('label'); label.htmlFor=id; label.textContent=title;
+    const field=document.createElement(key==='time'?'input':'textarea');
+    field.id=id; field.value=value;
+    if (field.tagName==='TEXTAREA') field.rows=2;
+    row.append(label,field); return field;
+  }
+  $('add-event').addEventListener('click',()=>{
+    if(!from) return;
+    const n=++count; changed();
+    const row=document.createElement('div'); row.className='event';
+    const h=document.createElement('h3'); h.textContent='관찰 '+n; row.append(h);
+    // After the task ends the observer may transcribe earlier notes; do not invent a time.
+    labeledField(row,n,'time','경과 시간(분:초)',to?'':elapsed(new Date()));
+    const action=labeledField(row,n,'action','실제로 한 행동');
+    labeledField(row,n,'words','참여자의 발언');
+    labeledField(row,n,'feedback','화면 반응·도움 요청·도움 제공 내용');
+    $('events').append(row); action.focus();
+  });
+  const value=id=>$(id).value.trim()||'미기록';
+  function note() {
+    const task=tasks[$('task').value];
+    const lines=['모아봄 · 사용자 관찰 기록',
+      '참여자: '+value('participant')+' / '+value('task')+' / '+value('round')+'차',
+      '버전: '+value('version'),'관련 경험: '+value('experience'),'기기·브라우저·너비: '+value('device'),
+      '과업: '+task.prompt,'실제 시작 화면·데이터: '+value('actual-start'),
+      '시작: '+stamp(from)+' / 종료: '+stamp(to)+' / 수행 시간(분:초): '+elapsed(to),'','행동 관찰'];
+    if(!count) lines.push('관찰 행 미기록');
+    for(let n=1;n<=count;n++) {
+      const read=k=>value('evt-'+n+'-'+k);
+      lines.push('['+read('time')+'] 행동: '+read('action'),'발언: '+read('words'),'화면 반응·도움: '+read('feedback'));
+    }
+    lines.push('결과: '+value('outcome'),'재입력: '+value('reentry')+' / 도움 요청: '+value('asked')+' / 도움 제공: '+value('given'),'','사후 응답',
+      '쉬움: '+value('ease')+' / 이유: '+value('ease-why'),'명확성: '+value('clarity')+' / 이유: '+value('clarity-why'));
+    for(const k of ['q1','q2','q3','q4']) lines.push(form.querySelector('label[for="'+k+'"]').textContent,value(k));
+    return lines.join('\n')+'\n';
+  }
+  function ready() {
+    if(!validCode()) return false;
+    for(const id of ['reentry','asked','given']) if(!$(id).reportValidity()) return false;
+    return true;
+  }
+  function exported(text) {
+    dirty=false; $('next').disabled=Boolean(from&&!to); $('status').textContent=text;
+  }
+  $('download').addEventListener('click',()=>{
+    if(!ready()) return;
+    const url=URL.createObjectURL(new Blob(['\uFEFF',note()],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a'); a.href=url; a.download='moabom-'+value('participant')+'-'+value('task')+'-r'+value('round')+'.txt';
+    document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+    exported('기록 파일 내려받기를 요청했어요. 다음 기록을 시작하기 전에 파일을 확인해 주세요.');
+  });
+  $('copy').addEventListener('click',async()=>{
+    if(!ready()) return;
+    const snapshot=note();
+    try {
+      if (!navigator.clipboard) throw Error();
+      await navigator.clipboard.writeText(snapshot);
+      if(note()===snapshot) exported('복사했어요. 별도 문서에 붙여 넣은 뒤 다음 기록을 시작하세요.');
+    } catch { $('status').textContent='이 환경에서는 복사할 수 없어요. 텍스트 파일 받기를 이용하세요.'; }
+  });
+  $('next').addEventListener('click',()=>{
+    if($('next').disabled || !confirm('이번 기록을 보관했나요? 현재 입력을 비우고 새 기록을 엽니다.')) return;
+    from=null; to=null; count=0; form.reset(); $('events').replaceChildren(); dirty=false;
+    for(const id of ['participant','round','task','start']) $(id).disabled=false;
+    for(const id of ['stop','add-event','next']) $(id).disabled=true;
+    $('participant').setCustomValidity(''); $('clock').textContent='시작 전'; refreshPrompt();
+    $('status').textContent='새 기록을 열었어요.'; $('participant').focus();
+  });
+  window.addEventListener('beforeunload',event=>{
+    if(dirty) { event.preventDefault(); event.returnValue=''; }
+  });
+  refreshPrompt();
+})();
+</script>
+</body>
+</html>

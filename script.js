@@ -262,6 +262,9 @@ const planEdit = document.querySelector("#plan-edit");
 const planDraftKey = "moabom.planDraft.v1";
 const draftStatus = document.querySelector("#draft-status");
 const draftDiscard = document.querySelector("#draft-discard");
+const draftDialog = document.querySelector("#draft-confirm");
+const draftKeep = document.querySelector("#draft-keep");
+const draftModal = createDialogController(draftDialog, { initialFocus: () => draftKeep });
 const draftHint = draftStatus.textContent;
 const planSummaryFields = [
   ["#plan-summary-title", "#plan-done-title-text"],
@@ -532,6 +535,10 @@ function resetPlanSubmission() {
 
 function restartPlan() {
   if (planSubmitState === "loading") return;
+  planStarted = true;
+  planFlow.hidden = false;
+  planStart.setAttribute("aria-expanded", "true");
+  planStart.textContent = "계획 이어서 보기";
   resetPlanSubmission();
   planForm.reset();
   [[planTitle, planTitleError], [planCourse, planCourseError], [planMode, planModeError], [planDate, planDateError]]
@@ -546,6 +553,26 @@ function restartPlan() {
   clearPlanDraft("빈 계획을 열었어요. 과제 이름부터 입력해 주세요.");
   showPlanStep(1, false);
 }
+
+// 임시 보관에 실패한 입력도 보호하되, 이미 저장한 과제는 새 초안으로 보지 않습니다.
+function requestNewPlan(event) {
+  if (planSubmitState === "loading") return;
+  const hasUnfinishedPlan = planStarted && (planSubmitState === "idle" || planSubmitState === "error") &&
+    (planTitle.value || planCourse.value || planMode.value);
+  if (!hasUnfinishedPlan) {
+    restartPlan();
+    return;
+  }
+  document.querySelector("#draft-confirm-name").textContent = planTitle.value.trim() || "제목 없는 초안";
+  draftModal.open(event.currentTarget);
+}
+
+draftKeep.addEventListener("click", () => draftModal.close());
+document.querySelector("#draft-confirm-discard").addEventListener("click", () => {
+  if (!draftDialog.open) return;
+  draftModal.close({ restore: false });
+  restartPlan();
+});
 
 function handlePlanSubmit(event) {
   event.preventDefault();
@@ -601,8 +628,8 @@ planEdit.addEventListener("click", () => {
   showPlanStep(1);
 });
 document.querySelector("#plan-confirm-cancel").addEventListener("click", () => planModal.close());
-document.querySelector("#plan-restart").addEventListener("click", restartPlan);
-draftDiscard.addEventListener("click", restartPlan);
+document.querySelector("#plan-restart").addEventListener("click", requestNewPlan);
+draftDiscard.addEventListener("click", requestNewPlan);
 planForm.addEventListener("input", savePlanDraft);
 planForm.addEventListener("change", savePlanDraft);
 syncPlanDateField();
@@ -812,15 +839,6 @@ function viewSavedList() {
   (target || savedHeading).focus({ preventScroll: true });
 }
 
-function newPlanFromList() {
-  if (planSubmitState === "loading") return;
-  planStarted = true;
-  planFlow.hidden = false;
-  planStart.setAttribute("aria-expanded", "true");
-  planStart.textContent = "계획 이어서 보기";
-  restartPlan();
-}
-
 function renderSavedDetail(task) {
   document.querySelector("#saved-detail-title").textContent = task.title;
   document.querySelector("#saved-detail-course").textContent = task.course || "과목 미지정";
@@ -902,8 +920,8 @@ document.querySelector("#saved-show-all").addEventListener("click", () => {
   selectSavedFilter("all");
   document.querySelector('#saved-filter [data-filter="all"]').focus();
 });
-document.querySelector("#saved-new-plan").addEventListener("click", newPlanFromList);
-document.querySelector("#saved-first-plan").addEventListener("click", newPlanFromList);
+document.querySelector("#saved-new-plan").addEventListener("click", requestNewPlan);
+document.querySelector("#saved-first-plan").addEventListener("click", requestNewPlan);
 savedToggleStatus.addEventListener("click", toggleSavedStatus);
 document.querySelector("#saved-close").addEventListener("click", () => savedModal.close());
 document.querySelector("#saved-delete").addEventListener("click", () => {

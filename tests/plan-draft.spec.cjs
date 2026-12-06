@@ -123,7 +123,8 @@ test('초안: 처음부터 입력하면 기존 목록은 남고 저장 실패 �
   await page.goto('./#plan-flow');
   const name = page.locator('#plan-title');
   const mode = page.locator('#plan-deadline-mode');
-  await name.fill('지울 초안');
+  const longTitle = '사용성검토'.repeat(12);
+  await name.fill(longTitle);
   await page.locator('#plan-course').fill('자료 조사');
   await page.locator('#plan-next-details').click();
   await mode.selectOption('date');
@@ -136,10 +137,50 @@ test('초안: 처음부터 입력하면 기존 목록은 남고 저장 실패 �
   await expect(discard).toBeFocused();
   expect(await discard.evaluate(node => node.matches(':focus-visible') &&
     getComputedStyle(node).outlineStyle !== 'none' && parseFloat(getComputedStyle(node).outlineWidth) >= 3)).toBe(true);
+  const dialog = page.locator('#draft-confirm');
+  const keep = page.locator('#draft-keep');
+  const remove = page.locator('#draft-confirm-discard');
+  const draftBefore = await readDraft(page);
+  expect(JSON.parse(draftBefore)).toMatchObject({ title: longTitle, course: '자료 조사', mode: 'date', deadline: sample.deadline, step: 2 });
   await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleName(/초안/);
+  await expect(dialog).toHaveAccessibleDescription(new RegExp(longTitle));
+  await expect(dialog).toContainText('내 과제');
+  await expect(keep).toBeFocused();
+  await expect(keep).toHaveText('계속 작성하기');
+  await expect(remove).toHaveText('초안 버리기');
+  for (const control of [keep, remove]) await expect(control).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(keep).toBeFocused();
+  // Enter on the safe default must not erase the draft or restart the step.
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(discard).toBeFocused();
+  await expect(step(page, 2)).toBeVisible();
+  expect(await readDraft(page)).toBe(draftBefore);
+  expect(await readTasks(page)).toEqual([existing]);
+
+  // Merely refreshing with the dialog open must not count as consent to erase.
+  await discard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await reloadAtStep(page, 2);
+  await expect(dialog).toBeHidden();
+  await expect(name).toHaveValue(longTitle);
+  await expect(page.locator('#plan-date')).toHaveValue(sample.deadline);
+  await discard.press('Enter');
+  await expect(keep).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
   await expectEmptyPlan(page);
   await expect(name).toBeFocused();
   expect(await readDraft(page)).toBeNull();
+  expect(await readTasks(page)).toEqual([existing]);
   await page.reload();
   await expectEmptyPlan(page);
   expect(await readTasks(page)).toEqual([existing]);
@@ -167,6 +208,16 @@ test('초안: 처음부터 입력하면 기존 목록은 남고 저장 실패 �
   await expect(page.locator('#plan-save-message')).toContainText('저장하지 못했어요');
   expect(await readDraft(page)).not.toBeNull();
   expect(await readTasks(page)).toEqual([existing]);
+  // The new-plan shortcut on the error screen also guards the unsaved plan.
+  const newAfterError = page.locator('#plan-restart');
+  await newAfterError.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(keep).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(newAfterError).toBeFocused();
+  await expect(step(page, 4)).toBeVisible();
+  await expect(name).toHaveValue(retryTitle);
   // A failed write also allows editing; neither editing nor reloading must append a card.
   await page.locator('#plan-edit').click();
   await expect(step(page, 1)).toBeVisible();
@@ -223,6 +274,8 @@ test('초안: 손상된 값이나 사용할 수 없는 임시 저장소가 있�
   await expect(page.locator('#plan-date')).toBeEnabled();
   await expect(page.locator('#plan-date')).toHaveValue('');
   await page.locator('#draft-discard').click();
+  await page.locator('#draft-confirm-discard').click();
+  await expectEmptyPlan(page);
 
   await page.addInitScript(() => {
     Object.defineProperty(window, 'sessionStorage', { configurable: true, get() { throw new DOMException('Unavailable', 'SecurityError'); } });
@@ -241,4 +294,51 @@ test('초안: 손상된 값이나 사용할 수 없는 임시 저장소가 있�
   expect(tasks).toContainEqual(existing);
   expect(tasks.some(task => task.title === '저장소 제한에서 작성')).toBe(true);
   expect(pageErrors).toEqual([]);
+});
+
+test('내 과제: 숨겨진 초안도 새 계획 버튼으로 바로 지워지지 않는다', async ({ page }) => {
+  const dialog = page.locator('#draft-confirm');
+  const title = page.locator('#plan-title');
+  const first = page.locator('#saved-first-plan');
+  const next = page.locator('#saved-new-plan');
+  // With nothing to lose, the first-plan shortcut leads straight to an empty form.
+  await page.goto('./#my-tasks');
+  await first.click();
+  await expect(dialog).toBeHidden();
+  await expect(title).toBeFocused();
+  await title.fill('계속 작성할 초안');
+  await page.locator('#plan-course').fill('자료 조사');
+  await page.locator('#plan-next-details').click();
+  await page.locator('#plan-deadline-mode').selectOption('none');
+  await page.locator('#plan-next-options').click();
+  await expect(step(page, 3)).toBeVisible();
+  const before = await readDraft(page);
+  const nav = page.locator('#main-nav');
+  if (!await nav.isVisible()) await page.locator('#menu-toggle').click();
+  await nav.locator('a[href="#my-tasks"]').click();
+  await page.reload();
+  await expect(page).toHaveURL(/#my-tasks$/);
+  await expect(page.locator('#plan-flow')).toBeHidden();
+
+  // Both the empty-list shortcut and the permanent toolbar button used to discard silently.
+  // Escape and the keep action return to the list; neither changes the underlying draft.
+  for (const trigger of [first, next]) {
+    await trigger.press('Enter');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('계속 작성할 초안');
+    await expect(page.locator('#draft-keep')).toBeFocused();
+    if (trigger === first) await page.keyboard.press('Escape');
+    else await page.locator('#draft-keep').click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL(/#my-tasks$/);
+    expect(await readDraft(page)).toBe(before);
+  }
+  await next.click();
+  await page.locator('#draft-confirm-discard').click();
+  await expect(page).toHaveURL(/#plan-flow$/);
+  await expectEmptyPlan(page);
+  await expect(title).toBeFocused();
+  expect(await readDraft(page)).toBeNull();
+  expect(await readTasks(page)).toEqual([]);
 });

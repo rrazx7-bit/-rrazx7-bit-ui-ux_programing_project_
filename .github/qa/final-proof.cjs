@@ -138,10 +138,21 @@ async function scenario(browser, url, old, width, photos) {
       if (photos) await capture(page, 'final-saved-390', '#saved-task-list', 'center');
       await card.locator('[data-action="open"]').press('Enter');
       await expect(page.locator('#saved-detail-course')).toHaveText(course);
+      // Native Escape restores focus immediately, then queues a close event. Wait for
+      // the application's close handler before sending a second keyboard action.
+      await page.locator('#saved-task-dialog').evaluate(el => {
+        window.qaObservedDetailClose = false;
+        el.addEventListener('close', () => { window.qaObservedDetailClose = true; }, { once: true });
+      });
       await page.keyboard.press('Escape');
+      await page.waitForFunction(() => window.qaObservedDetailClose);
       await expect(card.locator('[data-action="open"]')).toBeFocused();
-      await card.locator('[data-action="toggle"]').press('Enter');
-      await page.locator('#saved-filter [data-filter="done"]').press('Enter');
+      await page.keyboard.press('Tab');
+      await expect(card.locator('[data-action="toggle"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(card.locator('.saved-status')).toHaveText('완료');
+      await page.locator('#saved-filter [data-filter="done"]').click();
+      await expect(page.locator('#saved-result')).toHaveText('완료 과제 1개 표시');
       await expect(card.locator('.saved-status')).toHaveText('완료');
       await page.reload();
       await expect(card.locator('.saved-status')).toHaveText('완료');

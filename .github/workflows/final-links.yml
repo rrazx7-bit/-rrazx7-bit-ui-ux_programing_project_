@@ -1,0 +1,25 @@
+name: Public report links
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/final-checklist.md'
+      - 'docs/images/final-*.png'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm --prefix tests ci
+      - name: Install both browsers
+        working-directory: tests
+        run: npx playwright install --with-deps chromium firefox
+      - name: Check the public submission pages without logging in
+        run: node .github/qa/final-links.cjs

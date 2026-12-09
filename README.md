@@ -4,6 +4,12 @@
 
 [모아봄 열기](https://rrazx7-bit.github.io/-rrazx7-bit-ui-ux_programing_project_/) · [프로젝트 저장소](https://github.com/rrazx7-bit/-rrazx7-bit-ui-ux_programing_project_)
 
+## 목록에서 작성하던 계획으로 돌아가기
+
+과제를 절반쯤 적고 **내 과제**를 보러 갔다면, **새 계획 세우기 → 계속 작성하기**로 원래 단계에 돌아갈 수 있습니다. 전에는 ‘계속 작성하기’를 눌러도 목록에 머물러 **과제 계획** 메뉴를 다시 찾아야 했습니다. 이제 입력한 내용을 이어서 보여 줍니다. 목록을 더 보고 싶다면 Esc로 창만 닫으면 됩니다.
+
+[수정 전 화면](docs/images/final-before.png) · [수정 후 화면](docs/images/final-after.png) · [저장한 과제 화면](docs/images/final-result.png) · [배포본 점검표](docs/final-checklist.md)
+
 ## 새 계획을 열 때, 쓰던 초안 지키기
 
 **고치기 전.** ‘연습용 메모’(정보활용, 마감일 없음)를 3단계까지 작성하고 **처음부터 입력하기**를 한 번 눌렀습니다. 확인 없이 빈 1단계(0/60자)로 돌아갔고 메모를 되살릴 방법이 없었습니다. 이미 등록한 ‘도서관 자료 조사’는 목록에 남았습니다.

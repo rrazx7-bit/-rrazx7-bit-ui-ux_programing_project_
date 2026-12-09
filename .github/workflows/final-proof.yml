@@ -1,0 +1,38 @@
+name: Published draft resume
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/qa/final-proof.cjs'
+      - '.github/workflows/final-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm --prefix tests ci
+      - name: Install browsers and Korean fonts
+        working-directory: tests
+        run: |
+          npx playwright install --with-deps chromium firefox
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Wait for the matching Pages source
+        run: node tests/wait-for-site.cjs
+      - name: Compare the earlier interaction with the actual published site
+        run: node .github/qa/final-proof.cjs final-proof
+      - name: Keep screenshots and observations
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: final-proof
+          path: final-proof/
+          if-no-files-found: warn

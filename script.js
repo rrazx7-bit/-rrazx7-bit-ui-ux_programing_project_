@@ -265,6 +265,7 @@ const draftDiscard = document.querySelector("#draft-discard");
 const draftDialog = document.querySelector("#draft-confirm");
 const draftKeep = document.querySelector("#draft-keep");
 const draftModal = createDialogController(draftDialog, { initialFocus: () => draftKeep });
+let draftOpenedFromList = false;
 const draftHint = draftStatus.textContent;
 const planSummaryFields = [
   ["#plan-summary-title", "#plan-done-title-text"],
@@ -563,11 +564,20 @@ function requestNewPlan(event) {
     restartPlan();
     return;
   }
+  draftOpenedFromList = Boolean(event.currentTarget.closest("#my-tasks"));
   document.querySelector("#draft-confirm-name").textContent = planTitle.value.trim() || "제목 없는 초안";
   draftModal.open(event.currentTarget);
 }
 
-draftKeep.addEventListener("click", () => draftModal.close());
+draftKeep.addEventListener("click", () => {
+  if (!draftDialog.open) return;
+  if (draftOpenedFromList) {
+    draftModal.close({ restore: false });
+    startPlan();
+  } else {
+    draftModal.close();
+  }
+});
 document.querySelector("#draft-confirm-discard").addEventListener("click", () => {
   if (!draftDialog.open) return;
   draftModal.close({ restore: false });
